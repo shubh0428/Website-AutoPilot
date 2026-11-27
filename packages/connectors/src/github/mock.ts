@@ -1,0 +1,205 @@
+// In memory GitHub used when GITHUB_MOCK=1 or no GitHub App is configured (BLOCKERS.md).
+// Behaves like a repo with branches, commits, pull requests, checks and branch protection.
+import { createHash } from "node:crypto";
+import type { CheckSummary, FileChange, GitHubApi, PullRequest, RepoRef } from "./types";
+
+interface Branch {
+  sha: string;
+  files: Map<string, string>;
+}
+
+export interface MockGitHubOptions {
+  files: Record<string, string>; // initial main branch
+  defaultBranch?: string;
+  /** Branch protection: require this many approving reviews before merge (agents never bypass it). */
+  requiredReviews?: number;
+  /** Check run results per new head commit. Default: one green "build" check. */
+  checksFor?: (branch: string, files: Map<string, string>) => CheckSummary["names"];
+}
+
+export type MockEvent =
+  | { type: "commit"; ref: RepoRef; branch: string; sha: string; files: Map<string, string> }
+  | { type: "merge"; ref: RepoRef; base: string; sha: string; files: Map<string, string>; pr: number };
+
+const sha = (s: string) => createHash("sha1").update(s).digest("hex");
+
+export class MockGitHub implements GitHubApi {
+  readonly branches = new Map<string, Branch>();
+  readonly prs = new Map<number, PullRequest>();
+  readonly comments: { pr: number; body: string }[] = [];
+  readonly checkRuns: { sha: string; name: string; conclusion: string; summary: string }[] = [];
+  readonly approvals = new Set<number>();
+  private checksBySha = new Map<string, CheckSummary["names"]>();
+  private listeners: ((e: MockEvent) => void)[] = [];
+  private nextPr = 1;
+  readonly main: string;
+
+  constructor(private readonly opts: MockGitHubOptions) {
+    this.main = opts.defaultBranch ?? "main";
+    const files = new Map(Object.entries(opts.files));
+    this.branches.set(this.main, { sha: sha(JSON.stringify([...files])), files });
+  }
+
+  on(fn: (e: MockEvent) => void) {
+    this.listeners.push(fn);
+  }
+
+  /** Test helper: a human reviewer approves the pull request (satisfies branch protection). */
+  approveReview(number: number) {
+    this.approvals.add(number);
+  }
+
+  private branch(name: string): Branch {
+    const b = this.branches.get(name);
+    if (!b) throw new Error(`branch ${name} not found`);
+    return b;
+  }
+
+  private emit(e: MockEvent) {
+    for (const l of this.listeners) l(e);
+  }
+
+  async defaultBranch() {
+    return this.main;
+  }
+  async branchSha(_ref: RepoRef, branch: string) {
+    return this.branch(branch).sha;
+  }
+  async createBranch(_ref: RepoRef, branch: string, fromSha: string) {
+    const src = [...this.branches.values()].find((b) => b.sha === fromSha);
+    if (!src) throw new Error(`commit ${fromSha} not found`);
+    if (this.branches.has(branch)) throw new Error(`branch ${branch} already exists`);
+    this.branches.set(branch, { sha: src.sha, files: new Map(src.files) });
+  }
+  async readFile(_ref: RepoRef, path: string, branch: string) {
+    return this.branch(branch).files.get(path) ?? null;
+  }
+  async listFiles(_ref: RepoRef, branch: string) {
+    return [...this.branch(branch).files.keys()].sort();
+  }
+  async commitFiles(ref: RepoRef, branch: string, message: string, changes: FileChange[]) {
+    const b = this.branch(branch);
+    for (const c of changes) {
+      if (c.content === null) b.files.delete(c.path);
+      else b.files.set(c.path, c.content);
+    }
+    b.sha = sha(`${b.sha}|${message}|${JSON.stringify(changes)}`);
+    this.checksBySha.set(
+      b.sha,
+      this.opts.checksFor?.(branch, b.files) ?? [
+        { name: "build", conclusion: "success", status: "completed" },
+      ],
+    );
+    for (const pr of this.prs.values()) if (pr.head === branch && pr.state === "open") pr.headSha = b.sha;
+    this.emit({ type: "commit", ref, branch, sha: b.sha, files: new Map(b.files) });
+    return b.sha;
+  }
+  async openPullRequest(ref: RepoRef, input: { title: string; body: string; head: string; base: string }) {
+    const number = this.nextPr++;
+    const pr: PullRequest = {
+      number,
+      url: `https://github.com/${ref.owner}/${ref.repo}/pull/${number}`,
+      title: input.title,
+      body: input.body,
+      head: input.head,
+      base: input.base,
+      headSha: this.branch(input.head).sha,
+      state: "open",
+      merged: false,
+    };
+    this.prs.set(number, pr);
+    return { ...pr };
+  }
+  async getPullRequest(_ref: RepoRef, number: number) {
+    const pr = this.prs.get(number);
+    if (!pr) throw new Error(`pull request ${number} not found`);
+    return { ...pr };
+  }
+  async updatePullRequestBody(_ref: RepoRef, number: number, body: string) {
+    const pr = this.prs.get(number);
+    if (pr) pr.body = body;
+  }
+  async commentOnPullRequest(_ref: RepoRef, number: number, body: string) {
+    this.comments.push({ pr: number, body });
+  }
+  async checks(_ref: RepoRef, headSha: string): Promise<CheckSummary> {
+    const names = [
+      ...(this.checksBySha.get(headSha) ?? []),
+      ...this.checkRuns
+        .filter((c) => c.sha === headSha)
+        .map((c) => ({ name: c.name, conclusion: c.conclusion, status: "completed" })),
+    ];
+    return {
+      total: names.length,
+      completed: names.filter((n) => n.status === "completed").length,
+      failed: names.filter((n) => n.conclusion === "failure").length,
+      pending: names.filter((n) => n.status !== "completed").length,
+      names,
+    };
+  }
+  async mergeable(ref: RepoRef, number: number) {
+    const pr = await this.getPullRequest(ref, number);
+    if (pr.state !== "open") return { ok: false, reason: "The pull request is not open" };
+    const c = await this.checks(ref, pr.headSha);
+    if (c.failed > 0 || c.pending > 0) return { ok: false, reason: "Required checks have not passed" };
+    if ((this.opts.requiredReviews ?? 0) > 0 && !this.approvals.has(number)) {
+      return { ok: false, reason: "Branch protection needs an approving review" };
+    }
+    return { ok: true };
+  }
+  async merge(ref: RepoRef, number: number) {
+    const m = await this.mergeable(ref, number);
+    if (!m.ok) throw new Error(`Merge blocked: ${m.reason}`);
+    const pr = this.prs.get(number)!;
+    const head = this.branch(pr.head);
+    const base = this.branch(pr.base);
+    this.preMerge.set(number, new Map(base.files));
+    base.files = new Map(head.files);
+    base.sha = sha(`merge|${base.sha}|${head.sha}`);
+    pr.state = "closed";
+    pr.merged = true;
+    pr.mergeSha = base.sha;
+    this.emit({ type: "merge", ref, base: pr.base, sha: base.sha, files: new Map(base.files), pr: number });
+    return { sha: base.sha };
+  }
+  async revert(ref: RepoRef, number: number) {
+    const pr = await this.getPullRequest(ref, number);
+    if (!pr.merged) throw new Error("Only merged pull requests can be reverted");
+    // Rebuild the pre merge tree from the base parent: the mock keeps it on the head branch's base snapshot.
+    const branch = `revert-${number}`;
+    await this.createBranch(ref, branch, this.branch(pr.base).sha);
+    const before = this.preMerge.get(number);
+    if (before) {
+      const b = this.branch(branch);
+      const changes: FileChange[] = [];
+      for (const [p, c] of before) if (b.files.get(p) !== c) changes.push({ path: p, content: c });
+      for (const p of b.files.keys()) if (!before.has(p)) changes.push({ path: p, content: null });
+      await this.commitFiles(ref, branch, `Revert #${number}`, changes);
+    }
+    return this.openPullRequest(ref, {
+      title: `Revert "${pr.title}"`,
+      body: `Reverts #${number}`,
+      head: branch,
+      base: pr.base,
+    });
+  }
+  /** Snapshot of the base before each merge, for revert. */
+  private preMerge = new Map<number, Map<string, string>>();
+  async createCheckRun(
+    _ref: RepoRef,
+    input: {
+      sha: string;
+      name: string;
+      conclusion: "success" | "failure" | "neutral";
+      title: string;
+      summary: string;
+    },
+  ) {
+    this.checkRuns.push({
+      sha: input.sha,
+      name: input.name,
+      conclusion: input.conclusion,
+      summary: input.summary,
+    });
+  }
+}
