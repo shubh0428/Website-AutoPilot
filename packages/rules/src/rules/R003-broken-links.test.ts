@@ -29,8 +29,14 @@ describe("R003 broken links", () => {
       ],
     });
     const r = await R003.test(makeContext(crawl));
-    expect(r.findings).toHaveLength(1);
+    expect(r.findings).toHaveLength(2);
     expect(r.findings[0]?.evidence.numbers).toEqual({ status: 404, linkingPages: 2 });
+    // The dead link to another website is its own finding whose evidence is only the external address,
+    // so the fix goes to outbound link repair instead of a redirect.
+    expect(r.findings[1]).toMatchObject({
+      pageUrl: "https://other.example/x",
+      evidence: { urls: ["https://other.example/x"] },
+    });
   });
 
   it("passes a healthy site", async () => {

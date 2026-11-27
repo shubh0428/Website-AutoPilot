@@ -16,6 +16,20 @@ export const JOB_TYPES = [
   "report",
   "webhook",
   "rollback",
+  "radar",
+  "content",
+  "architect",
+  "translate",
+  "ledger",
+  "uptime",
+  "experiment",
+  "bot_logs",
+  "rival_watch",
+  "platform_watch",
+  "herald",
+  "learning",
+  "pr_guard",
+  "deliver",
 ] as const;
 export type JobType = (typeof JOB_TYPES)[number];
 
@@ -31,10 +45,33 @@ export const JOB_QUEUE: Record<JobType, QueueName> = {
   report: "report",
   webhook: "webhook",
   rollback: "publish",
+  radar: "watch",
+  content: "fix",
+  architect: "fix",
+  translate: "fix",
+  ledger: "diagnose",
+  uptime: "watch",
+  experiment: "watch",
+  bot_logs: "watch",
+  rival_watch: "oracle",
+  platform_watch: "oracle",
+  herald: "oracle",
+  learning: "report",
+  pr_guard: "webhook",
+  deliver: "report",
 };
 
 /** Jobs that write to a client site take the per site lock (one write job per site at a time). */
-export const WRITE_JOBS: ReadonlySet<JobType> = new Set<JobType>(["fix", "publish", "rollback"]);
+export const WRITE_JOBS: ReadonlySet<JobType> = new Set<JobType>([
+  "fix",
+  "publish",
+  "rollback",
+  "watch",
+  "content",
+  "architect",
+  "translate",
+  "experiment",
+]);
 
 export const jobMessageSchema = z.object({
   site_id: z.string().uuid().nullable(),

@@ -100,5 +100,28 @@ export const R003 = defineRule("R003", (ctx) => {
       },
     });
   }
+  // Links to other websites that answer 404 or 410 (C12). Evidence lists only the dead external
+  // address, which routes the fix to outbound link repair; the linking pages go in a snippet.
+  const outbound = new Map<string, { status: number; from: Set<string> }>();
+  for (const bl of crawl.brokenLinks ?? []) {
+    if (bl.internal || (bl.status !== 404 && bl.status !== 410)) continue;
+    const o = outbound.get(bl.to) ?? { status: bl.status, from: new Set<string>() };
+    o.from.add(bl.from);
+    outbound.set(bl.to, o);
+  }
+  for (const [to, o] of outbound) {
+    const from = [...o.from];
+    findings.push({
+      pageUrl: to,
+      severity: "low",
+      titlePlain: `A link to another website is dead (error ${o.status}), and ${from.length} of your pages use it.`,
+      evidence: {
+        urls: [to],
+        snippets: [{ label: "Linked from", text: from.slice(0, 5).join(", ") }],
+        numbers: { status: o.status, linkingPages: from.length },
+        verified: true,
+      },
+    });
+  }
   return outcome(findings);
 });

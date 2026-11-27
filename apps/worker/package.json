@@ -13,14 +13,22 @@
   "dependencies": {
     "@anthropic-ai/sdk": "1.14.0",
     "@autopilot/agents": "workspace:*",
+    "@autopilot/connectors": "workspace:*",
     "@autopilot/core": "workspace:*",
     "@autopilot/rules": "workspace:*",
     "@axe-core/playwright": "4.14.1",
     "@langchain/core": "1.5.1",
     "@langchain/langgraph": "1.7.5",
     "@supabase/supabase-js": "2.119.2",
+    "pg": "8.23.1",
+    "pixelmatch": "8.0.0",
     "playwright": "1.65.1",
+    "pngjs": "7.0.0",
+    "sharp": "0.35.5",
     "tsx": "4.23.15",
     "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/pngjs": "6.0.5"
   }
 }

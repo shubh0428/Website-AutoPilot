@@ -133,7 +133,11 @@ describe("fixers", () => {
     const nf = (await gatekeeperSoft404(withRule(input(STATIC), "R002")))!;
     expect(nf.files[0]!.path).toBe("404.html");
     const r = (await gatekeeperRedirects(
-      withRule(input(STATIC), "R003", undefined, ["https://studionord.example/blog/old"]),
+      // Evidence lists the dead page and the live page that links to it; only the dead page is redirected.
+      withRule(input(STATIC), "R003", "https://studionord.example/blog/old", [
+        "https://studionord.example/blog/old",
+        "https://studionord.example/about",
+      ]),
     ))!;
     const cfg = JSON.parse(r.files[0]!.content!);
     expect(cfg.redirects).toEqual([{ source: "/blog/old", destination: "/", permanent: true }]);

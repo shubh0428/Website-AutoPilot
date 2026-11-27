@@ -64,10 +64,10 @@ jobs:
           version: latest
       - name: Start local Supabase
         run: supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor
-      - name: Integration tests
-        run: pnpm test:integration
       - name: Install Playwright Chromium
         run: pnpm exec playwright install --with-deps chromium
+      - name: Integration tests
+        run: pnpm test:integration
       - name: End to end tests
         run: pnpm e2e
       - uses: actions/upload-artifact@v4

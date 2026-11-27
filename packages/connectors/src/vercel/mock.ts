@@ -47,7 +47,7 @@ export class MockVercel implements VercelApi {
   private seq = 0;
 
   /** Deploys the default branch as production and listens to the GitHub mock for previews and merges. */
-  async attach(github: MockGitHub, projectFiles: Map<string, string>) {
+  async attach(github: MockGitHub, projectFiles: Map<string, string>, productionPort = 0) {
     this.productionServer = createServer((req, res) => {
       const d = this.production;
       if (!d) {
@@ -57,7 +57,7 @@ export class MockVercel implements VercelApi {
       const f = resolveFile(d.files, req.url ?? "/");
       res.writeHead(f.status, { "content-type": f.type, "x-vercel-id": `mock::${d.id}` }).end(f.body);
     });
-    await new Promise<void>((r) => this.productionServer!.listen(0, "127.0.0.1", () => r()));
+    await new Promise<void>((r) => this.productionServer!.listen(productionPort, "127.0.0.1", () => r()));
     this.productionOrigin = `http://127.0.0.1:${(this.productionServer.address() as AddressInfo).port}`;
     const first = await this.deploy(projectFiles, "production", github.main, "initial");
     this.production = first;

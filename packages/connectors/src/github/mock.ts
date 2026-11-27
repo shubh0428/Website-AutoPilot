@@ -6,6 +6,8 @@ import type { CheckSummary, FileChange, GitHubApi, PullRequest, RepoRef } from "
 interface Branch {
   sha: string;
   files: Map<string, string>;
+  /** Files at the commit the branch was created from, so a merge applies only this branch's changes. */
+  forkedFrom?: Map<string, string>;
 }
 
 export interface MockGitHubOptions {
@@ -69,7 +71,7 @@ export class MockGitHub implements GitHubApi {
     const src = [...this.branches.values()].find((b) => b.sha === fromSha);
     if (!src) throw new Error(`commit ${fromSha} not found`);
     if (this.branches.has(branch)) throw new Error(`branch ${branch} already exists`);
-    this.branches.set(branch, { sha: src.sha, files: new Map(src.files) });
+    this.branches.set(branch, { sha: src.sha, files: new Map(src.files), forkedFrom: new Map(src.files) });
   }
   async readFile(_ref: RepoRef, path: string, branch: string) {
     return this.branch(branch).files.get(path) ?? null;
@@ -154,7 +156,15 @@ export class MockGitHub implements GitHubApi {
     const head = this.branch(pr.head);
     const base = this.branch(pr.base);
     this.preMerge.set(number, new Map(base.files));
-    base.files = new Map(head.files);
+    const fork = head.forkedFrom ?? new Map<string, string>();
+    this.prChanges.set(
+      number,
+      [...new Set([...head.files.keys(), ...fork.keys()])].filter((p) => head.files.get(p) !== fork.get(p)),
+    );
+    const merged = new Map(base.files);
+    for (const [p, c] of head.files) if (fork.get(p) !== c) merged.set(p, c);
+    for (const p of fork.keys()) if (!head.files.has(p)) merged.delete(p);
+    base.files = merged;
     base.sha = sha(`merge|${base.sha}|${head.sha}`);
     pr.state = "closed";
     pr.merged = true;
@@ -169,11 +179,9 @@ export class MockGitHub implements GitHubApi {
     const branch = `revert-${number}`;
     await this.createBranch(ref, branch, this.branch(pr.base).sha);
     const before = this.preMerge.get(number);
+    const touched = this.prChanges.get(number) ?? [];
     if (before) {
-      const b = this.branch(branch);
-      const changes: FileChange[] = [];
-      for (const [p, c] of before) if (b.files.get(p) !== c) changes.push({ path: p, content: c });
-      for (const p of b.files.keys()) if (!before.has(p)) changes.push({ path: p, content: null });
+      const changes: FileChange[] = touched.map((p) => ({ path: p, content: before.get(p) ?? null }));
       await this.commitFiles(ref, branch, `Revert #${number}`, changes);
     }
     return this.openPullRequest(ref, {
@@ -185,6 +193,8 @@ export class MockGitHub implements GitHubApi {
   }
   /** Snapshot of the base before each merge, for revert. */
   private preMerge = new Map<number, Map<string, string>>();
+  /** Paths each merged pull request changed. */
+  private prChanges = new Map<number, string[]>();
   async createCheckRun(
     _ref: RepoRef,
     input: {

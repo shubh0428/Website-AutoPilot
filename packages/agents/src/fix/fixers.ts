@@ -19,6 +19,11 @@ import {
 } from "./repo";
 import type { FileEdit, FixDraft, FixInput, Fixer } from "./types";
 import { NeedsCodingAgentError } from "./types";
+import { architectLegal } from "../build/legal";
+import { cartographerLinks } from "../build/links";
+import { gatekeeperOutbound, withExternalLinks } from "../build/outbound";
+import { polyglotHreflang } from "../build/polyglot";
+import { rendererPrerender } from "../build/renderer";
 
 const ruleName = (id: string) => RULE_META_BY_ID[id]?.name ?? id;
 const tierOf = (id: string) => RULE_META_BY_ID[id]?.defaultTier ?? "amber";
@@ -162,7 +167,9 @@ export function closestLivePage(dead: string, live: string[]): string {
 }
 
 export const gatekeeperRedirects: Fixer = async (i) => {
-  const dead = Array.from(new Set(i.issue.evidence.urls.map(pathOf))).filter((p) => p !== "/");
+  // The dead page is the issue's page; evidence URLs also list the pages that LINK to it, which stay live.
+  const target = i.issue.pageUrl ?? i.issue.evidence.urls[0];
+  const dead = (target ? [pathOf(target)] : []).filter((p) => p !== "/");
   if (!dead.length) return null;
   const live = i.pages.filter((p) => p.status === 200 && !p.private).map((p) => p.url);
   const vercelJson = (await i.repo.read("vercel.json")) ?? "{}";
@@ -464,7 +471,7 @@ export const sprinterLazy: Fixer = async (i) => {
 /** Which fixer handles which rule in P3. Rules without a fixer go to the coding agent or a fix pack. */
 export const FIXERS: Record<string, Fixer> = {
   R002: gatekeeperSoft404,
-  R003: gatekeeperRedirects,
+  R003: withExternalLinks(gatekeeperRedirects),
   R004: gatekeeperRobots,
   R006: cartographerSitemap,
   R011: scribeMeta,
@@ -474,4 +481,10 @@ export const FIXERS: Record<string, Fixer> = {
   R018: cartographerLlms,
   R029: sprinterLazy,
   R031: cartographerSitemap,
+  // P7 builders
+  R001: rendererPrerender,
+  R008: cartographerLinks,
+  R010: polyglotHreflang,
+  R028: architectLegal,
+  R003_EXTERNAL: gatekeeperOutbound,
 };

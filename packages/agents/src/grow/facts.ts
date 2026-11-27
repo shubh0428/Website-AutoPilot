@@ -1,0 +1,253 @@
+// Ledger (spec sections 6 and 11, R019, R020, T04): pull candidate business facts out of page text with
+// fixed patterns, group the values found per key and flag disagreements, and swap an old value for a new
+// one in a source file. Pure functions: the worker reads snapshots and writes the facts tables.
+import type { Tier } from "@autopilot/core";
+
+export type FactValue = string | number;
+
+export interface FactCandidate {
+  key: string;
+  value: FactValue;
+  text: string; // the words it was read from
+}
+
+export interface FactObservation {
+  key: string;
+  value: FactValue;
+  where: string; // page URL or "your confirmed facts"
+}
+
+export interface FactConflict {
+  key: string;
+  values: { value: FactValue; where_found: string[] }[];
+}
+
+export const CONFIRMED_WHERE = "your confirmed facts";
+
+// Digits with spaces, brackets, hyphens or dots between digits; never across a line or a sentence end.
+const PHONE_RE = /(?:\+|\b00)[ \t]?\d(?:[\d \t()-]|\.(?=\d)){7,}\d|\b0\d{1,2}[ \t-]?\d{3}[ \t-]?\d{4}\b/g;
+const PHONE_ONE = new RegExp(PHONE_RE.source);
+/** Any run of digits written like a phone number; used only to find a number we already know. */
+const PHONE_LIKE = /(?<![\w+])\+?\d(?:[\d \t()-]|\.(?=\d)){6,}\d(?!\w)/g;
+const EMAIL_RE = /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}\b/g;
+const STREET_RE =
+  /(?:\b(?:street|st\.|road|rd\.|avenue|ave\.|lane|boulevard|blvd|building|tower|floor|suite|office|square|plaza|allee|platz)\b|\p{L}(?:gade|vej|strasse|straße|straat|gatan|veien)\b)/iu;
+const NOUNS =
+  "clients?|customers?|projects?|years?|employees?|staff|experts?|designers?|architects?|engineers?|people|team members?|homes?|properties|countries|offices?|awards?|reviews?";
+const COUNT_RE = new RegExp(`(\\d[\\d,.]*)\\s*\\+\\s+(?:[\\p{L}-]+\\s+){0,2}?(${NOUNS})\\b`, "giu");
+const FOUNDED_RE = /\b(?:founded|established|since|est\.)\s+(?:in\s+)?((?:19|20)\d{2})\b/gi;
+const TEAM_RE = /\bteam of\s+(\d{1,4})\b/gi;
+
+const TEAM_NOUNS = /^(?:employees?|staff|experts?|designers?|architects?|engineers?|people|team members?)$/i;
+
+/** Fact key for a "<n>+ <noun>" claim, matching the keys llms.txt and R019 read. */
+export function countKey(noun: string): string {
+  const n = noun.toLowerCase();
+  if (TEAM_NOUNS.test(n)) return "team_size";
+  if (/^years?$/.test(n)) return "years_experience";
+  if (/^(?:clients?|customers?)$/.test(n)) return "clients_count";
+  if (n === "properties") return "properties_count";
+  if (n === "countries") return "countries_count";
+  return `${n.endsWith("s") ? n : `${n}s`}_count`;
+}
+
+const num = (s: string) => Number(s.replace(/[,.](?=\d{3}\b)/g, "").replace(/,/g, ""));
+
+/** Candidate facts in visible page text. Never guesses: only what the words say. */
+export function extractFacts(text: string): FactCandidate[] {
+  const out: FactCandidate[] = [];
+  for (const m of text.matchAll(PHONE_RE)) {
+    const written = m[0].trim().replace(/\s+/g, " ");
+    if (written.replace(/\D/g, "").length >= 8) out.push({ key: "phone", value: written, text: m[0] });
+  }
+  for (const m of text.matchAll(EMAIL_RE)) out.push({ key: "email", value: m[0].toLowerCase(), text: m[0] });
+  for (const line of text.split(/\n/)) {
+    const l = line.trim();
+    if (l.length < 8 || l.length > 120 || !/\d/.test(l) || !STREET_RE.test(l)) continue;
+    if (PHONE_ONE.test(l)) continue;
+    out.push({
+      key: "office_address",
+      value: l.replace(/^(?:address|office|visit us)\s*:\s*/i, ""),
+      text: l,
+    });
+  }
+  for (const m of text.matchAll(COUNT_RE)) {
+    const value = num(m[1]!);
+    if (Number.isFinite(value) && value > 0) out.push({ key: countKey(m[2]!), value, text: m[0] });
+  }
+  for (const m of text.matchAll(FOUNDED_RE)) out.push({ key: "founded", value: Number(m[1]), text: m[0] });
+  for (const m of text.matchAll(TEAM_RE)) out.push({ key: "team_size", value: Number(m[1]), text: m[0] });
+  return out;
+}
+
+/** Facts an LLM read from the page (JSON array of {key, value}); anything malformed is dropped. */
+export function parseLlmFacts(text: string): FactCandidate[] {
+  const json = text.match(/\[[\s\S]*\]/)?.[0];
+  if (!json) return [];
+  let rows: unknown;
+  try {
+    rows = JSON.parse(json);
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(rows)) return [];
+  const out: FactCandidate[] = [];
+  for (const r of rows as { key?: unknown; value?: unknown; quote?: unknown }[]) {
+    if (typeof r?.key !== "string" || !/^[a-z][a-z0-9_]{1,40}$/.test(r.key)) continue;
+    const v = r.value;
+    if (!(
+      (typeof v === "string" && v.trim() && v.length <= 200) ||
+      (typeof v === "number" && Number.isFinite(v))
+    ))
+      continue;
+    out.push({
+      key: r.key,
+      value: typeof v === "string" ? v.trim() : v,
+      text: typeof r.quote === "string" ? r.quote.slice(0, 200) : String(v),
+    });
+  }
+  return out;
+}
+
+/** Comparable form of a value: phones on their last 8 digits, words without case or punctuation. */
+export function normalizeFact(key: string, value: unknown): string {
+  if (value === null || value === undefined) return "";
+  const s =
+    typeof value === "string" ? value : typeof value === "number" ? String(value) : JSON.stringify(value);
+  if (isPhoneKey(key)) return phoneKey(s);
+  if (/email/i.test(key)) return s.trim().toLowerCase();
+  const n = s.replace(/[+\s]/g, "");
+  if (/^\d[\d,.]*$/.test(n)) return String(num(n));
+  return (s.toLowerCase().match(/[\p{L}\d]+/gu) ?? []).join(" ");
+}
+
+/**
+ * Values that disagree for the same key across pages and confirmed facts. Several emails or phone numbers on
+ * one site are normal (sales, support), so for those keys only a disagreement with a confirmed value counts.
+ */
+export function findConflicts(
+  observations: FactObservation[],
+  confirmed: { key: string; value: unknown }[],
+): FactConflict[] {
+  const byKey = new Map<string, Map<string, { value: FactValue; where: Set<string> }>>();
+  const add = (key: string, value: FactValue, where: string) => {
+    const norm = normalizeFact(key, value);
+    if (!norm) return;
+    const values = byKey.get(key) ?? new Map();
+    const hit = values.get(norm) ?? { value, where: new Set<string>() };
+    hit.where.add(where);
+    values.set(norm, hit);
+    byKey.set(key, values);
+  };
+  for (const o of observations) add(o.key, o.value, o.where);
+  const confirmedKeys = new Set<string>();
+  for (const c of confirmed) {
+    if (typeof c.value !== "string" && typeof c.value !== "number") continue;
+    confirmedKeys.add(c.key);
+    add(c.key, c.value, CONFIRMED_WHERE);
+  }
+  const out: FactConflict[] = [];
+  for (const [key, values] of byKey) {
+    if (values.size < 2) continue;
+    if (/^(?:phone|email)$/.test(key) && !confirmedKeys.has(key)) continue;
+    if (/^(?:phone|email)$/.test(key)) {
+      // Only pages that show a value other than the confirmed one disagree.
+      const others = [...values.values()].filter((v) => !v.where.has(CONFIRMED_WHERE));
+      if (!others.length) continue;
+    }
+    out.push({
+      key,
+      values: [...values.values()]
+        .sort((a, b) => b.where.size - a.where.size)
+        .map((v) => ({ value: v.value, where_found: [...v.where].sort() })),
+    });
+  }
+  return out.sort((a, b) => a.key.localeCompare(b.key));
+}
+
+/** Most common value per key, for unconfirmed fact suggestions. */
+export function bestValues(
+  observations: FactObservation[],
+): Map<string, { value: FactValue; where: string }> {
+  const counts = new Map<string, Map<string, { value: FactValue; where: string; n: number }>>();
+  for (const o of observations) {
+    const norm = normalizeFact(o.key, o.value);
+    if (!norm) continue;
+    const m = counts.get(o.key) ?? new Map();
+    const hit = m.get(norm) ?? { value: o.value, where: o.where, n: 0 };
+    hit.n++;
+    m.set(norm, hit);
+    counts.set(o.key, m);
+  }
+  const out = new Map<string, { value: FactValue; where: string }>();
+  for (const [key, m] of counts) {
+    const top = [...m.values()].sort((a, b) => b.n - a.n)[0]!;
+    out.set(key, { value: top.value, where: top.where });
+  }
+  return out;
+}
+
+/** Prices and legal claims are Red (spec section 7); every other fact change is Amber. */
+export function factTier(key: string): Tier {
+  return /price|fee|cost|rate|tariff|legal|licen[cs]e|regist|vat|tax|terms|warrant|guarantee|refund|insur|certif/i.test(
+    key,
+  )
+    ? "red"
+    : "amber";
+}
+
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const phoneKey = (s: string) => s.replace(/\D/g, "").slice(-8);
+const isPhoneKey = (key: string) => /phone|mobile|whatsapp/i.test(key);
+const isNumeric = (s: string) => /^\d[\d,.]*$/.test(s);
+
+/** A standalone number: not part of a longer number, a decimal or a version. */
+const numberRe = (n: string) => new RegExp(`(?<![\\d.,])${escapeRe(n)}(?![\\d]|[.,]\\d)`, "g");
+
+export function factString(value: unknown): string {
+  if (typeof value === "string") return value.trim();
+  if (typeof value === "number") return String(value);
+  return "";
+}
+
+/** True when the text shows the value: as written, any phone format of the same number, or a standalone number. */
+export function containsValue(text: string, key: string, value: unknown): boolean {
+  const s = factString(value);
+  if (!s) return false;
+  if (isPhoneKey(key) && phoneKey(s).length >= 7)
+    return [...text.matchAll(PHONE_LIKE)].some((m) => phoneKey(m[0]) === phoneKey(s));
+  if (isNumeric(s)) return numberRe(s).test(text);
+  return text.includes(s);
+}
+
+/**
+ * Replace an old fact value with the new one in a source file (HTML or plain text). Phones match in any
+ * format and in tel: links; numbers change only in text and script content, never in tag attributes such as
+ * widths. Returns null when nothing changed.
+ */
+export function replaceFactValue(
+  content: string,
+  key: string,
+  oldValue: unknown,
+  newValue: unknown,
+): string | null {
+  const from = factString(oldValue);
+  const to = factString(newValue);
+  if (!from || !to || from === to) return null;
+  let out: string;
+  if (isPhoneKey(key) && phoneKey(from).length >= 7) {
+    const old = phoneKey(from);
+    const toTel = to.replace(/[^\d+]/g, "");
+    out = content
+      .replace(/tel:([+\d().-]+)/g, (m, num: string) => (phoneKey(num) === old ? `tel:${toTel}` : m))
+      .replace(PHONE_LIKE, (m) => (phoneKey(m) === old ? to : m));
+  } else if (isNumeric(from)) {
+    const re = numberRe(from);
+    out = content.includes("<")
+      ? content.replace(/>([^<]*)</g, (_m, t: string) => `>${t.replace(re, to)}<`)
+      : content.replace(re, to);
+  } else {
+    out = content.split(from).join(to);
+  }
+  return out === content ? null : out;
+}

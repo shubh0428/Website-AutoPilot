@@ -5,3 +5,5 @@ pnpm-lock.yaml
 supabase/.temp
 docs/screenshots
 AUTOPILOT_CORE_BUILD_SPEC.md
+**/.next-*
+packages/connectors/github/templates

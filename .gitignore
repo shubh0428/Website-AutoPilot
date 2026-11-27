@@ -14,3 +14,4 @@ supabase/.branches/
 *.tsbuildinfo
 .vercel
 .auth/
+.next-*/

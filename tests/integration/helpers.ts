@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import pg from "pg";
+import { processRecord } from "../../apps/worker/src/runtime/consumer";
 
 export const url = () => process.env.SUPABASE_URL!;
 export const admin = () =>
@@ -64,4 +65,37 @@ export async function makeTenant(
     .single();
   if (siteErr) throw siteErr;
   return { client, userId: u.user.id, orgId: orgId as string, siteId: site.id, email };
+}
+
+/**
+ * Runs queued jobs for ONE site until the queues are empty for it. Messages for other sites are put back
+ * (visible again after a second), so test files and parallel developers never run each other's jobs.
+ */
+export async function drainFor(siteId: string | null, queues: string[], rounds = 60): Promise<number> {
+  const a = admin();
+  let processed = 0;
+  for (let i = 0; i < rounds; i++) {
+    let own = 0;
+    for (const q of queues) {
+      // Read a batch so our message is found even when other sites' messages are queued ahead of it.
+      const { data } = await a.rpc("read_jobs", { _queue: q, _vt: 120, _qty: 25 });
+      for (const rec of (data ?? []) as {
+        msg_id: number;
+        read_ct: number;
+        enqueued_at: string;
+        message: unknown;
+      }[]) {
+        const msg = rec.message as { site_id?: string | null };
+        if (msg.site_id !== siteId) {
+          await a.rpc("retry_job_later", { _queue: q, _msg_id: rec.msg_id, _delay_seconds: 1 });
+          continue;
+        }
+        own++;
+        processed++;
+        await processRecord(q as never, rec);
+      }
+    }
+    if (!own) return processed;
+  }
+  return processed;
 }

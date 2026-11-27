@@ -305,6 +305,7 @@ export async function fullScanGraph(ctx: JobContext): Promise<Record<string, unk
       const res = await scout({
         siteUrl: site.url,
         maxPages,
+        maxExternalLinkChecks: 30,
         signal,
         onProgress: (done, total, url) =>
           e.emit(
@@ -454,6 +455,13 @@ export async function fullScanGraph(ctx: JobContext): Promise<Record<string, unk
       .eq("site_id", site.id);
     await e.status("Conductor", "idle", `Done: full scan finished, ${persisted.newIssues} new problems`, {
       payload: { phase: "done" },
+    });
+    // Ledger reads the fresh snapshots for facts and contradictions (R019, R020).
+    await db.rpc("request_job", {
+      _site: site.id,
+      _job_type: "ledger",
+      _input: { crawl_id: crawlId },
+      _idempotency_key: `ledger-${crawlId}`,
     });
     return { crawlId, durationMs, ...persisted, priorities: state.priorities ?? [] };
   } catch (err) {

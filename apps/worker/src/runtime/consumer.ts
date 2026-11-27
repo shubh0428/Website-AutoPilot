@@ -1,5 +1,5 @@
 // Queue consumer: reads pgmq, runs the graph for each job, records the outcome.
-import { jobMessageSchema, WRITE_JOBS, type QueueName } from "@autopilot/core";
+import { jobMessageSchema, WRITE_JOBS, type Db, type QueueName } from "@autopilot/core";
 import { db } from "../supabase";
 import { env } from "../env";
 import type { JobContext } from "./context";
@@ -78,7 +78,9 @@ export async function processRecord(
     }
     site = siteFromRow(siteRow);
     emitter = new Emitter(client, site.id, runId);
-    if (site.killSwitch) {
+    // Safety work (rollbacks, turning the edge layer off) is exactly what the kill switch asks for.
+    const safety = msg.input.safety === true && msg.job_type === "rollback";
+    if (site.killSwitch && !safety) {
       await setRun({
         status: "cancelled",
         error_plain: "Stopped by the kill switch",
@@ -160,6 +162,7 @@ export async function processRecord(
       cost_usd: meter.spent,
     });
     await client.rpc("ack_job", { _queue: queue, _msg_id: rec.msg_id });
+    if (emitter && site) await settleConductor(client, site.id, runId, emitter);
     return "done";
   } catch (err) {
     const e = err as Error;
@@ -202,4 +205,28 @@ export async function processRecord(
     if (killTimer) clearInterval(killTimer);
     if (needsLock) await client.rpc("release_site_lock", { _site: msg.site_id, _holder: holder });
   }
+}
+
+/**
+ * request_job puts Conductor in "queued". Jobs run by other agents (Ledger, Radar, Herald...) never touch
+ * Conductor, so once nothing else is waiting for this site its card goes back to idle.
+ */
+async function settleConductor(
+  db: Db,
+  siteId: string,
+  runId: string | null,
+  emitter: Emitter,
+): Promise<void> {
+  let others = db
+    .from("agent_runs")
+    .select("id", { count: "exact", head: true })
+    .eq("site_id", siteId)
+    .in("status", ["queued", "running"]);
+  if (runId) others = others.neq("id", runId);
+  const [{ data: card }, { count }] = await Promise.all([
+    db.from("agent_status").select("state").eq("site_id", siteId).eq("agent", "Conductor").maybeSingle(),
+    others,
+  ]);
+  if (card?.state !== "queued" || (count ?? 0) > 0) return;
+  await emitter.status("Conductor", "idle", "All queued work is finished").catch(() => undefined);
 }

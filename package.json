@@ -23,9 +23,15 @@
     "e2e": "playwright test"
   },
   "devDependencies": {
+    "@autopilot/agents": "workspace:*",
+    "@autopilot/connectors": "workspace:*",
+    "@autopilot/core": "workspace:*",
+    "@autopilot/rules": "workspace:*",
+    "@autopilot/ui": "workspace:*",
     "@axe-core/playwright": "4.14.1",
     "@eslint/js": "10.0.1",
     "@playwright/test": "1.65.1",
+    "@supabase/supabase-js": "2.119.2",
     "@types/node": "26.6.11",
     "@types/pg": "8.23.1",
     "dotenv": "17.2.3",
@@ -36,11 +42,6 @@
     "turbo": "2.11.13",
     "typescript": "5.9.3",
     "typescript-eslint": "8.74.0",
-    "vitest": "5.1.2",
-    "@supabase/supabase-js": "2.119.2",
-    "@autopilot/core": "workspace:*",
-    "@autopilot/rules": "workspace:*",
-    "@autopilot/agents": "workspace:*",
-    "@autopilot/ui": "workspace:*"
+    "vitest": "5.1.2"
   }
 }

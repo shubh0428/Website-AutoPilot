@@ -47,7 +47,11 @@ export function siteConnectorContract(name: string, setup: () => Promise<Contrac
         expect(preview.draftRef).toBeTruthy();
         expect(await h.readLive(h.path)).not.toContain(h.marker); // drafts never reach live
         if (h.connector.capabilities.preview && preview.previewUrl) {
-          const res = await fetch(new URL(h.path, preview.previewUrl));
+          // Some previews are query based (Shopify ?preview_theme_id=, WordPress ?preview=true): keep the query.
+          const base = new URL(preview.previewUrl);
+          const target = new URL(h.path, base);
+          base.searchParams.forEach((v, k) => target.searchParams.set(k, v));
+          const res = await fetch(target);
           expect(await res.text()).toContain(h.marker);
         }
         await h.approve?.(preview.draftRef);

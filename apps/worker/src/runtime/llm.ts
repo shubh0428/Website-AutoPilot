@@ -66,7 +66,7 @@ export class MockLLM implements LLM {
   async complete(req: LLMRequest): Promise<LLMResponse> {
     const out: LLMResponse = {
       text: stripDashes(this.responder(req)),
-      model: `mock:${this.model}`,
+      model: this.model,
       tokensIn: 0,
       tokensOut: 0,
       costUsd: 0,
@@ -79,9 +79,10 @@ export class MockLLM implements LLM {
 export function createLLMs(meter: CostMeter): { strong: LLM; mid: LLM; fast: LLM } {
   if (env.llmMock) {
     return {
-      strong: new MockLLM(env.models.strong, meter),
-      mid: new MockLLM(env.models.mid, meter),
-      fast: new MockLLM(env.models.fast, meter),
+      // The "mock:" prefix lets agents tell a sample model from a real one (they never publish mock writing).
+      strong: new MockLLM(`mock:${env.models.strong}`, meter),
+      mid: new MockLLM(`mock:${env.models.mid}`, meter),
+      fast: new MockLLM(`mock:${env.models.fast}`, meter),
     };
   }
   return {

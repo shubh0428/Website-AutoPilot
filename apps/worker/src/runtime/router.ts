@@ -3,11 +3,31 @@ import type { JobHandler } from "./context";
 import { demoGraph } from "../graphs/demo";
 import { freeScanGraph } from "../graphs/free-scan";
 import { fullScanGraph } from "../graphs/full-scan";
+import { fixGraph } from "../graphs/fix";
+import { publishGraph, rollbackGraph, watchGraph } from "../graphs/ship";
+import { radarGraph } from "../graphs/radar";
+import { oracleGraph } from "../graphs/oracle";
+import { contentGraph } from "../graphs/content";
+import { deliverGraph } from "../graphs/deliver";
+import { triggersHandlers } from "../graphs/p7-triggers";
+import { buildersHandlers } from "../graphs/p7-builders";
+import { growthHandlers } from "../graphs/p7-growth";
 
 const handlers: Partial<Record<JobType, JobHandler>> = {
   demo: demoGraph,
   free_scan: freeScanGraph,
   full_scan: fullScanGraph,
+  fix: fixGraph,
+  publish: publishGraph,
+  watch: watchGraph,
+  rollback: rollbackGraph,
+  radar: radarGraph,
+  oracle_panel: oracleGraph,
+  content: contentGraph,
+  deliver: deliverGraph,
+  ...triggersHandlers,
+  ...buildersHandlers,
+  ...growthHandlers,
 };
 
 export function registerHandler(type: JobType, handler: JobHandler) {

@@ -1,0 +1,100 @@
+import { describe, expect, it } from "vitest";
+import {
+  containsValue,
+  extractFacts,
+  factTier,
+  findConflicts,
+  parseLlmFacts,
+  replaceFactValue,
+} from "./facts";
+
+describe("Ledger fact extraction", () => {
+  it("reads phones, emails, addresses and claims without guessing", () => {
+    const text = [
+      "Studio Nord",
+      "Call +45 33 12 34 56 or write to Hello@StudioNord.dk",
+      "Bredgade 25, 1260 Copenhagen",
+      "Founded in 2012. 120+ finished projects for 300+ happy clients and a team of 8.",
+      "15+ years of experience",
+    ].join("\n");
+    const got = extractFacts(text).map((c) => [c.key, c.value]);
+    expect(got).toContainEqual(["phone", "+45 33 12 34 56"]);
+    expect(got).toContainEqual(["email", "hello@studionord.dk"]);
+    expect(got).toContainEqual(["office_address", "Bredgade 25, 1260 Copenhagen"]);
+    expect(got).toContainEqual(["projects_count", 120]);
+    expect(got).toContainEqual(["clients_count", 300]);
+    expect(got).toContainEqual(["team_size", 8]);
+    expect(got).toContainEqual(["founded", 2012]);
+    expect(got).toContainEqual(["years_experience", 15]);
+  });
+
+  it("drops malformed LLM output", () => {
+    expect(
+      parseLlmFacts(
+        'Here: [{"key":"price_from","value":"DKK 900"},{"key":"Bad Key","value":1},{"key":"x_y","value":{}}]',
+      ),
+    ).toEqual([{ key: "price_from", value: "DKK 900", text: "DKK 900" }]);
+    expect(parseLlmFacts("no json")).toEqual([]);
+  });
+});
+
+describe("Ledger conflicts", () => {
+  it("groups values per key with where they were found", () => {
+    const out = findConflicts(
+      [
+        { key: "projects_count", value: 120, where: "https://a.example/" },
+        { key: "projects_count", value: 150, where: "https://a.example/about" },
+        { key: "phone", value: "+45 33 12 34 56", where: "https://a.example/" },
+        { key: "phone", value: "33 12 34 56", where: "https://a.example/contact" },
+      ],
+      [{ key: "phone", value: "+45 33123456" }],
+    );
+    expect(out).toEqual([
+      {
+        key: "projects_count",
+        values: [
+          { value: 120, where_found: ["https://a.example/"] },
+          { value: 150, where_found: ["https://a.example/about"] },
+        ],
+      },
+    ]);
+  });
+
+  it("flags a page phone that differs from the confirmed one", () => {
+    const out = findConflicts(
+      [{ key: "phone", value: "+45 70 00 00 00", where: "https://a.example/" }],
+      [{ key: "phone", value: "+45 33 12 34 56" }],
+    );
+    expect(out[0]?.values.map((v) => v.where_found)).toEqual([
+      ["https://a.example/"],
+      ["your confirmed facts"],
+    ]);
+  });
+});
+
+describe("Ledger T04 replacement", () => {
+  it("changes a phone in text, tel links and JSON-LD", () => {
+    const html =
+      '<a href="tel:+4533123456">+45 33 12 34 56</a><script type="application/ld+json">{"telephone":"+45 33 12 34 56"}</script>';
+    const out = replaceFactValue(html, "phone", "+45 33 12 34 56", "+45 70 20 30 40")!;
+    expect(out).toBe(
+      '<a href="tel:+4570203040">+45 70 20 30 40</a><script type="application/ld+json">{"telephone":"+45 70 20 30 40"}</script>',
+    );
+    expect(containsValue("Ring 33 12 34 56", "phone", "+45 33123456")).toBe(true);
+  });
+
+  it("changes numbers only in text, never in attributes", () => {
+    const html = '<img width="120" src="a.png"><p>120+ projects and 1200 photos</p>';
+    expect(replaceFactValue(html, "projects_count", 120, 150)).toBe(
+      '<img width="120" src="a.png"><p>150+ projects and 1200 photos</p>',
+    );
+    expect(replaceFactValue("- Projects: 120", "projects_count", 120, 150)).toBe("- Projects: 150");
+    expect(replaceFactValue("nothing here", "projects_count", 120, 150)).toBeNull();
+  });
+
+  it("makes prices and legal claims Red", () => {
+    expect(factTier("price_from")).toBe("red");
+    expect(factTier("licence")).toBe("red");
+    expect(factTier("phone")).toBe("amber");
+  });
+});

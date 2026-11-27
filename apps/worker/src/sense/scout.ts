@@ -24,6 +24,8 @@ export interface ScoutOptions {
   signal: AbortSignal;
   /** Extra HEAD or GET checks for internal link targets beyond the page budget. */
   maxExtraLinkChecks?: number;
+  /** Distinct links to other websites to check for 404 or 410 (C12). Off by default; the full scan turns it on. */
+  maxExternalLinkChecks?: number;
   onProgress?: (done: number, total: number, url: string) => Promise<void> | void;
 }
 
@@ -117,6 +119,7 @@ function hostVariantUrls(origin: string): string[] {
 export async function scout(opts: ScoutOptions): Promise<ScoutResult> {
   const { signal, maxPages } = opts;
   const maxExtraChecks = opts.maxExtraLinkChecks ?? 50;
+  const maxExternalChecks = opts.maxExternalLinkChecks ?? 0;
   const startedAt = new Date().toISOString();
   const start = normalizeUrl(opts.siteUrl);
   if (!start) throw new Error("The site address is not a valid web address");
@@ -289,9 +292,21 @@ export async function scout(opts: ScoutOptions): Promise<ScoutResult> {
       e.status = status;
     }
   }
+  // Outbound links (C12): a few distinct external targets; only 404 and 410 count, since other sites often
+  // answer bots with 403 or 429 while working fine for people.
+  const external = new Map<string, number | null>();
+  for (const e of edges.values()) {
+    if (e.internal || !/^https?:/i.test(e.to) || external.size >= maxExternalChecks) continue;
+    if (!external.has(e.to)) external.set(e.to, await checkStatus(e.to, signal));
+  }
   const brokenLinks = [...edges.values()]
     .filter((e) => e.internal && e.status !== null && e.status >= 400)
     .map((e) => ({ from: e.from, to: e.to, status: e.status!, internal: true }));
+  for (const e of edges.values()) {
+    const status = e.internal ? null : external.get(e.to);
+    if (status === 404 || status === 410)
+      brokenLinks.push({ from: e.from, to: e.to, status, internal: false });
+  }
 
   // Soft 404 probes: 2 paths that cannot exist.
   const notFoundProbes: CrawlResult["notFoundProbes"] = [];
