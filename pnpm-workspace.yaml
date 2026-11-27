@@ -1,0 +1,13 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+allowBuilds:
+  esbuild: true
+  sharp: true
+  "@tailwindcss/oxide": true
+  unrs-resolver: true
+  protobufjs: true
+minimumReleaseAgeExclude:
+  - "@eslint/config-array@0.23.7"
+  - eslint@10.16.0
+  - lucide-react@1.82.0

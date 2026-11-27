@@ -3,3 +3,14 @@
 .env.*.local
 node_modules/
 .DS_Store
+.next/
+dist/
+.turbo/
+coverage/
+playwright-report/
+test-results/
+supabase/.temp/
+supabase/.branches/
+*.tsbuildinfo
+.vercel
+.auth/

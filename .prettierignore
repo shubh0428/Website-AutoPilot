@@ -1,0 +1,7 @@
+pnpm-lock.yaml
+**/.next
+**/dist
+**/database.types.ts
+supabase/.temp
+docs/screenshots
+AUTOPILOT_CORE_BUILD_SPEC.md
