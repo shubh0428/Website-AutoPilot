@@ -1,0 +1,31 @@
+{
+  "phase": "p0",
+  "base": "http://localhost:3100",
+  "routes": [
+    "/",
+    "/sign-in",
+    "/test-guchdx/sites/07c1e020-32aa-43a4-a5d1-b46815aa8af7/agents",
+    "/test-guchdx/sites/07c1e020-32aa-43a4-a5d1-b46815aa8af7",
+    "/onboarding"
+  ],
+  "at": "2026-11-27T18:26:14.342Z",
+  "screenshots": [
+    "docs/screenshots/p0/home-390.png",
+    "docs/screenshots/p0/sign-in-390.png",
+    "docs/screenshots/p0/site-agents-390.png",
+    "docs/screenshots/p0/site-390.png",
+    "docs/screenshots/p0/onboarding-390.png",
+    "docs/screenshots/p0/home-768.png",
+    "docs/screenshots/p0/sign-in-768.png",
+    "docs/screenshots/p0/site-agents-768.png",
+    "docs/screenshots/p0/site-768.png",
+    "docs/screenshots/p0/onboarding-768.png",
+    "docs/screenshots/p0/home-1440.png",
+    "docs/screenshots/p0/sign-in-1440.png",
+    "docs/screenshots/p0/site-agents-1440.png",
+    "docs/screenshots/p0/site-1440.png",
+    "docs/screenshots/p0/onboarding-1440.png"
+  ],
+  "problems": [],
+  "warnings": []
+}
