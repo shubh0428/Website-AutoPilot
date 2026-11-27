@@ -3,8 +3,17 @@
 // Refuses anything that is not the Autopilot Core project.
 import { readFileSync } from "node:fs";
 const TARGET = "oldayrdkjefalcsqsjow";
-const lines = readFileSync(".env.local", "utf8").split("\n").filter((l) => l.startsWith("SUPABASE_DB_URL="));
-const raw = lines.map((l) => l.slice("SUPABASE_DB_URL=".length).trim().replace(/^["']|["']$/g, "")).find((v) => /^postgres(ql)?:\/\//.test(v));
+const lines = readFileSync(".env.local", "utf8")
+  .split("\n")
+  .filter((l) => l.startsWith("SUPABASE_DB_URL="));
+const raw = lines
+  .map((l) =>
+    l
+      .slice("SUPABASE_DB_URL=".length)
+      .trim()
+      .replace(/^["']|["']$/g, ""),
+  )
+  .find((v) => /^postgres(ql)?:\/\//.test(v));
 if (!raw) throw new Error("No postgres URL in .env.local");
 const m = raw.match(/^(postgres(?:ql)?):\/\/([^:]+):(.*)@([^@]+)$/);
 if (!m) throw new Error("Unparsable DB URL");

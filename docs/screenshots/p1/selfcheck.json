@@ -1,0 +1,23 @@
+{
+  "phase": "p1",
+  "base": "http://localhost:3100",
+  "routes": [
+    "/",
+    "/scan",
+    "/scan/5df7616e-c6bc-40ce-a1d6-74032478c868"
+  ],
+  "at": "2026-11-27T18:54:35.055Z",
+  "screenshots": [
+    "docs/screenshots/p1/home-390.png",
+    "docs/screenshots/p1/scan-390.png",
+    "docs/screenshots/p1/scan-5df7616e-c6bc-40ce-a1d6-74032478c868-390.png",
+    "docs/screenshots/p1/home-768.png",
+    "docs/screenshots/p1/scan-768.png",
+    "docs/screenshots/p1/scan-5df7616e-c6bc-40ce-a1d6-74032478c868-768.png",
+    "docs/screenshots/p1/home-1440.png",
+    "docs/screenshots/p1/scan-1440.png",
+    "docs/screenshots/p1/scan-5df7616e-c6bc-40ce-a1d6-74032478c868-1440.png"
+  ],
+  "problems": [],
+  "warnings": []
+}
