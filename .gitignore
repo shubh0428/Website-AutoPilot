@@ -15,3 +15,6 @@ supabase/.branches/
 .vercel
 .auth/
 .next-*/
+
+# Local demo runtime state (ids, logs, pid files, mock repo); never committed
+.demo/

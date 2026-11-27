@@ -9,12 +9,43 @@ import {
   type Fetch,
   type SearchSink,
 } from "@autopilot/connectors";
+import { generateKeyPairSync } from "node:crypto";
 import type { JobContext } from "../runtime/context";
+import { flag } from "../env";
 
 let searchFetch: Fetch = fetch;
 /** Test seam: route Google and IndexNow calls through a fake HTTP layer. */
 export function setSearchFetch(f: Fetch) {
   searchFetch = f;
+}
+
+/** SEARCH_MOCK=1 (local demo only): Google and IndexNow answer from memory and nothing leaves the machine. */
+export const searchIsMock = () => flag("SEARCH_MOCK");
+let mockReady = false;
+function useSearchMock() {
+  if (mockReady) return;
+  mockReady = true;
+  if (!process.env.GOOGLE_SERVICE_ACCOUNT_JSON) {
+    const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+    process.env.GOOGLE_SERVICE_ACCOUNT_JSON = JSON.stringify({
+      client_email: "radar@local-demo.iam.gserviceaccount.com",
+      private_key: privateKey.export({ type: "pkcs8", format: "pem" }).toString(),
+    });
+  }
+  process.env.INDEXNOW_KEY ??= "local-demo-indexnow-key";
+  searchFetch = (async (u: string | URL | Request) => {
+    const url = String(u);
+    if (url.includes("oauth2.googleapis.com/token"))
+      return Response.json({ access_token: "mock", expires_in: 3600 });
+    if (url.includes("urlInspection"))
+      return Response.json({
+        inspectionResult: {
+          indexStatusResult: { verdict: "PASS", coverageState: "Submitted and indexed (mock)" },
+        },
+      });
+    if (url.includes("searchAnalytics")) return Response.json({ rows: [] });
+    return new Response(null, { status: url.includes("indexnow") ? 202 : 200 });
+  }) as typeof fetch;
 }
 
 export function dbSink(db: Db, emit?: (msg: string) => Promise<void>): SearchSink {
@@ -65,7 +96,14 @@ export interface SiteSearch {
 export async function searchConnectorsFor(ctx: JobContext): Promise<SiteSearch> {
   const { db, site, emitter } = ctx;
   if (!site) return { connectors: [], missing: [], bingStats: false };
-  const sink = dbSink(db, emitter ? (m) => emitter.emit("Radar", "tool_call", m) : undefined);
+  const mock = searchIsMock();
+  if (mock) useSearchMock();
+  const sink = dbSink(
+    db,
+    emitter
+      ? (m) => emitter.emit("Radar", "tool_call", mock ? `${m} (mock, nothing was sent)` : m)
+      : undefined,
+  );
   const { data: rows } = await db
     .from("connections")
     .select("type, status, meta, vault_secret_id")

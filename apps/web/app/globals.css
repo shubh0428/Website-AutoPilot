@@ -236,3 +236,72 @@ textarea,
     opacity: 1;
   }
 }
+
+/* Marketing page, apps/web/app/(marketing)/page.tsx. Every scroll effect is progressive enhancement:
+   the server rendered page is complete without JavaScript and under reduced motion.
+   components/marketing/scroll-effects.ts sets [data-fx-ready] on the page root while effects run. */
+
+/* Lenis smooth scroll (from lenis/dist/lenis.css). */
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+.lenis:not(.lenis-autoToggle).lenis-stopped {
+  overflow: clip;
+}
+.lenis [data-lenis-prevent] {
+  overscroll-behavior: contain;
+}
+.lenis.lenis-smooth iframe {
+  pointer-events: none;
+}
+
+/* Hero heading: each line rises in on first paint. Text stays painted from the first frame. */
+@keyframes mkt-rise {
+  from {
+    opacity: 0.2;
+    transform: translateY(0.3em);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.mkt-rise {
+  animation: mkt-rise 700ms var(--ease-out) both;
+}
+
+/* The loop demo: without effects the whole log shows; with them, later stages wait their turn as a
+   placeholder bar the same height as the line, so nothing shifts when it fills in. */
+[data-fx-ready] [data-stage-log][data-pending] {
+  position: relative;
+}
+[data-fx-ready] [data-stage-log][data-pending] > * {
+  visibility: hidden;
+}
+[data-fx-ready] [data-stage-log][data-pending]::after {
+  content: "";
+  position: absolute;
+  top: 0.5em;
+  left: 0;
+  width: 64%;
+  height: 0.6em;
+  border-radius: 999px;
+  background: var(--surface-2);
+}
+[data-fx-ready] [data-stage-seg]:not([data-on]) {
+  background: var(--surface-2);
+}
+@media (max-width: 1023px) {
+  [data-fx-ready] [data-loop-card] {
+    position: sticky;
+    top: 12px;
+    z-index: 1;
+  }
+}
+
+/* Arc carousel and focus frame slider: the native sideways scroller becomes a scroll driven track. */
+[data-fx-arc] [data-arc-scroller],
+[data-fx-tour] [data-tour-scroller] {
+  overflow: visible;
+}

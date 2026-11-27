@@ -25,6 +25,21 @@ export type MockEvent =
 
 const sha = (s: string) => createHash("sha1").update(s).digest("hex");
 
+/** Everything the mock repo holds, as plain JSON, so a local demo survives a worker restart. */
+export interface MockGitHubState {
+  branches: [string, { sha: string; files: Record<string, string>; forkedFrom?: Record<string, string> }][];
+  prs: [number, PullRequest][];
+  comments: { pr: number; body: string }[];
+  checkRuns: { sha: string; name: string; conclusion: string; summary: string }[];
+  approvals: number[];
+  checksBySha: [string, CheckSummary["names"]][];
+  nextPr: number;
+  preMerge: [number, Record<string, string>][];
+  prChanges: [number, string[]][];
+}
+const obj = (m: Map<string, string>) => Object.fromEntries(m);
+const map = (o: Record<string, string>) => new Map(Object.entries(o));
+
 export class MockGitHub implements GitHubApi {
   readonly branches = new Map<string, Branch>();
   readonly prs = new Map<number, PullRequest>();
@@ -44,6 +59,43 @@ export class MockGitHub implements GitHubApi {
 
   on(fn: (e: MockEvent) => void) {
     this.listeners.push(fn);
+  }
+
+  snapshot(): MockGitHubState {
+    return {
+      branches: [...this.branches].map(([n, b]) => [
+        n,
+        { sha: b.sha, files: obj(b.files), ...(b.forkedFrom ? { forkedFrom: obj(b.forkedFrom) } : {}) },
+      ]),
+      prs: [...this.prs],
+      comments: this.comments,
+      checkRuns: this.checkRuns,
+      approvals: [...this.approvals],
+      checksBySha: [...this.checksBySha],
+      nextPr: this.nextPr,
+      preMerge: [...this.preMerge].map(([n, m]) => [n, obj(m)]),
+      prChanges: [...this.prChanges],
+    };
+  }
+
+  restore(s: MockGitHubState) {
+    this.branches.clear();
+    for (const [n, b] of s.branches)
+      this.branches.set(n, {
+        sha: b.sha,
+        files: map(b.files),
+        ...(b.forkedFrom ? { forkedFrom: map(b.forkedFrom) } : {}),
+      });
+    this.prs.clear();
+    for (const [n, pr] of s.prs) this.prs.set(n, pr);
+    this.comments.splice(0, this.comments.length, ...s.comments);
+    this.checkRuns.splice(0, this.checkRuns.length, ...s.checkRuns);
+    this.approvals.clear();
+    for (const a of s.approvals) this.approvals.add(a);
+    this.checksBySha = new Map(s.checksBySha);
+    this.nextPr = s.nextPr;
+    this.preMerge = new Map(s.preMerge.map(([n, o]) => [n, map(o)]));
+    this.prChanges = new Map(s.prChanges);
   }
 
   /** Test helper: a human reviewer approves the pull request (satisfies branch protection). */

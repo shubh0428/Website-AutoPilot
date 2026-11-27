@@ -2,6 +2,7 @@
 import { createServer } from "node:http";
 import { QUEUES, type QueueName } from "@autopilot/core";
 import { processRecord, readOne } from "./runtime/consumer";
+import { mockPlatform } from "./ship/platform";
 import { log } from "./runtime/log";
 import { sleep } from "./runtime/sleep";
 import { env } from "./env";
@@ -34,6 +35,12 @@ async function main() {
   }).listen(port);
   log.info("worker started", { concurrency: CONCURRENCY, llmMock: env.llmMock, port });
 
+  // Local demo: bring the mock GitHub and Vercel site up at once, so its production address answers
+  // before the first scan (scripts/demo-up.sh sets this).
+  if (process.env.DEMO_MOCK_SITE_ID) {
+    const p = await mockPlatform(process.env.DEMO_MOCK_SITE_ID);
+    log.info("demo mock site ready", { productionUrl: p.productionUrl });
+  }
   const shutdown = () => {
     stopping = true;
     log.info("worker stopping");

@@ -321,15 +321,18 @@ export async function watchGraph(ctx: JobContext): Promise<Record<string, unknow
         .from("fixes")
         .update({ after_metrics: { ...now, checkedAt: new Date().toISOString() } })
         .eq("id", fix.id);
-      // A newer live change on the same page is the likelier cause; it is judged (and rolled back) first.
+      // A newer change on the same page is the likelier cause; it is judged (and rolled back) first. That
+      // includes one still publishing: production already serves it before its row says live.
       const { data: newer } = await db
         .from("fixes")
-        .select("before_metrics")
+        .select("status, live_at, before_metrics")
         .eq("site_id", site.id)
-        .eq("status", "live")
-        .gt("live_at", fix.live_at!);
-      const newerOnPage = (newer ?? []).some((n) =>
-        ((n.before_metrics as FixRow["before_metrics"]).paths ?? ["/"]).some((p) => paths.includes(p)),
+        .neq("id", fix.id)
+        .in("status", ["live", "publishing"]);
+      const newerOnPage = (newer ?? []).some(
+        (n) =>
+          (n.status === "publishing" || Date.parse(n.live_at as string) > Date.parse(fix.live_at!)) &&
+          ((n.before_metrics as FixRow["before_metrics"]).paths ?? ["/"]).some((p) => paths.includes(p)),
       );
       if (v.worse && !newerOnPage) {
         await rollbackFix(ctx, fix, v.reasons.join("; "), "sentinel", {

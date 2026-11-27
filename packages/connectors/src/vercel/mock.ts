@@ -39,15 +39,32 @@ function resolveFile(
   return { body: files.get("404.html") ?? "Not found", type: TYPES.html!, status: 404 };
 }
 
+/** Deployments as plain JSON (each keeps its port), so a local demo survives a worker restart. */
+export interface MockVercelState {
+  deployments: (Deployment & { files: Record<string, string> })[];
+  productionId: string | null;
+  seq: number;
+}
+
 export class MockVercel implements VercelApi {
   readonly deployments: MockDeployment[] = [];
   private production: MockDeployment | null = null;
   private productionServer: Server | null = null;
   productionOrigin = "";
   private seq = 0;
+  /** Called after every deploy and rollback (used to save the demo state). */
+  onChange: (() => void) | null = null;
 
-  /** Deploys the default branch as production and listens to the GitHub mock for previews and merges. */
-  async attach(github: MockGitHub, projectFiles: Map<string, string>, productionPort = 0) {
+  /**
+   * Deploys the default branch as production and listens to the GitHub mock for previews and merges.
+   * With `restored`, the saved deployments come back on their old ports instead of a fresh first deploy.
+   */
+  async attach(
+    github: MockGitHub,
+    projectFiles: Map<string, string>,
+    productionPort = 0,
+    restored?: MockVercelState,
+  ) {
     this.productionServer = createServer((req, res) => {
       const d = this.production;
       if (!d) {
@@ -59,17 +76,47 @@ export class MockVercel implements VercelApi {
     });
     await new Promise<void>((r) => this.productionServer!.listen(productionPort, "127.0.0.1", () => r()));
     this.productionOrigin = `http://127.0.0.1:${(this.productionServer.address() as AddressInfo).port}`;
-    const first = await this.deploy(projectFiles, "production", github.main, "initial");
-    this.production = first;
+    if (restored) {
+      this.seq = restored.seq;
+      for (const s of restored.deployments) {
+        const d = await this.serve(new Map(Object.entries(s.files)), s, Number(new URL(s.url).port));
+        this.deployments.push(d);
+      }
+      this.production = this.deployments.find((d) => d.id === restored.productionId) ?? null;
+    } else {
+      this.production = await this.deploy(projectFiles, "production", github.main, "initial");
+    }
     github.on((e) => {
       if (e.type === "commit" && e.branch !== github.main)
         void this.deploy(e.files, "preview", e.branch, e.sha);
       if (e.type === "merge") {
         void this.deploy(e.files, "production", e.base, e.sha).then((d) => {
           this.production = d;
+          this.onChange?.();
         });
       }
     });
+  }
+
+  snapshot(): MockVercelState {
+    return {
+      deployments: this.deployments.map((d) => ({ ...this.strip(d), files: Object.fromEntries(d.files) })),
+      productionId: this.production?.id ?? null,
+      seq: this.seq,
+    };
+  }
+
+  /** One HTTP server per deployment; a saved port is reused when it is still free. */
+  private async serve(files: Map<string, string>, meta: Deployment, port: number): Promise<MockDeployment> {
+    const server = createServer((req, res) => {
+      const f = resolveFile(files, req.url ?? "/");
+      res.writeHead(f.status, { "content-type": f.type }).end(f.body);
+    });
+    await new Promise<void>((resolve) => {
+      server.once("error", () => server.listen(0, "127.0.0.1", () => resolve()));
+      server.listen(port, "127.0.0.1", () => resolve());
+    });
+    return { ...meta, url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, files, server };
   }
 
   private async deploy(
@@ -79,23 +126,21 @@ export class MockVercel implements VercelApi {
     sha: string,
   ) {
     const snapshot = new Map(files);
-    const server = createServer((req, res) => {
-      const f = resolveFile(snapshot, req.url ?? "/");
-      res.writeHead(f.status, { "content-type": f.type }).end(f.body);
-    });
-    await new Promise<void>((r) => server.listen(0, "127.0.0.1", () => r()));
-    const d: MockDeployment = {
-      id: `dpl_mock_${++this.seq}`,
-      url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
-      state: snapshot.has("BUILD_FAIL") ? "ERROR" : "READY",
-      target,
-      sha,
-      branch,
-      createdAt: Date.now() + this.seq,
-      files: snapshot,
-      server,
-    };
+    const d = await this.serve(
+      snapshot,
+      {
+        id: `dpl_mock_${++this.seq}`,
+        url: "",
+        state: snapshot.has("BUILD_FAIL") ? "ERROR" : "READY",
+        target,
+        sha,
+        branch,
+        createdAt: Date.now() + this.seq,
+      },
+      0,
+    );
     this.deployments.push(d);
+    this.onChange?.();
     return d;
   }
 
@@ -133,6 +178,7 @@ export class MockVercel implements VercelApi {
     const d = this.deployments.find((x) => x.id === deploymentId);
     if (!d) throw new Error(`deployment ${deploymentId} not found`);
     this.production = d;
+    this.onChange?.();
   }
   async productionUrl() {
     return this.productionOrigin;

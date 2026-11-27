@@ -24,6 +24,7 @@ import { supabaseServer } from "@/lib/supabase/server";
 import { signScreenshots } from "../../actions";
 import { FixStatePill, TierChip, prLabel, type FixMetrics, type FixRow } from "../fix-state";
 import { Decision } from "./decision";
+import { RollBack } from "./roll-back";
 import { missionSteps, type MissionStep, type StepState } from "./steps";
 
 export const metadata: Metadata = { title: "Mission view" };
@@ -180,6 +181,15 @@ export default async function MissionPage({
             ) : (
               <p className="text-[13px] text-muted">An owner, admin or approver decides on this change.</p>
             )}
+          </div>
+        ) : null}
+        {fix.status === "live" && canApprove(ctx.role) ? (
+          <div className="mt-1 flex flex-col gap-3 rounded-[10px] border border-line bg-surface p-4 sm:flex-row sm:items-center">
+            <p className="flex-1 text-[14px] leading-6">
+              <span className="font-semibold">This change is live.</span> Sentinel keeps watching it and rolls
+              it back on its own if the page gets worse. You can also roll it back now.
+            </p>
+            <RollBack siteId={siteId} fixId={fix.id} title={fix.title_plain} />
           </div>
         ) : null}
       </header>

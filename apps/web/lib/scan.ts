@@ -107,6 +107,12 @@ export function ipHash(ip: string): string {
     .digest("hex");
 }
 
+/**
+ * Free scans per network per day: 5 (spec section 24). FREE_SCAN_PER_IP_PER_DAY overrides it for local
+ * testing only (scripts/demo-up.sh sets 50); production leaves it unset.
+ */
+export const scanLimitPerDay = () => Number(process.env.FREE_SCAN_PER_IP_PER_DAY) || FREE_SCAN.perIpPerDay;
+
 /** True when this IP hash already started the daily allowance of free scans. */
 export async function overScanLimit(hash: string): Promise<boolean> {
   const since = new Date(Date.now() - DAY_MS).toISOString();
@@ -116,7 +122,7 @@ export async function overScanLimit(hash: string): Promise<boolean> {
     .eq("ip_hash", hash)
     .gte("created_at", since);
   if (error) throw new Error(`free scan rate limit lookup failed: ${error.message}`);
-  return (count ?? 0) >= FREE_SCAN.perIpPerDay;
+  return (count ?? 0) >= scanLimitPerDay();
 }
 
 /** Cloudflare Turnstile check. Passes when TURNSTILE_SECRET_KEY is not set. */

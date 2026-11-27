@@ -1,7 +1,7 @@
 // Picks the connector for a site from its connections (spec section 8). Real GitHub App and Vercel
 // when their keys exist; otherwise the local mock platform (BLOCKERS.md), which serves a copy of
 // tests/fixtures/test-site so the whole bug to live flow runs without any account.
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Db } from "@autopilot/core";
@@ -13,6 +13,8 @@ import {
   VercelRest,
   type GitHubApi,
   type RepoRef,
+  type MockGitHubState,
+  type MockVercelState,
   type VercelApi,
 } from "@autopilot/connectors";
 import { flag } from "../env";
@@ -42,10 +44,15 @@ function readTree(dir: string): Map<string, string> {
   return out;
 }
 
-/** The mock platform for a site, created once per worker process. */
+/**
+ * The mock platform for a site, created once per worker process. The first site gets MOCK_VERCEL_PORT;
+ * any other site gets a free port. With MOCK_STATE_DIR (local demo), the repo and deployments are saved
+ * after every change and restored on the next start, so approvals and rollbacks keep working.
+ */
 export function mockPlatform(siteId: string, appUrl = process.env.APP_URL ?? "http://localhost:3000") {
   let p = mocks.get(siteId);
   if (!p) {
+    const port = mocks.size === 0 ? Number(process.env.MOCK_VERCEL_PORT ?? 0) : 0;
     p = (async () => {
       const dir = resolve(REPO_ROOT, process.env.MOCK_SITE_DIR ?? "tests/fixtures/test-site");
       const files = readTree(dir);
@@ -54,7 +61,33 @@ export function mockPlatform(siteId: string, appUrl = process.env.APP_URL ?? "ht
         requiredReviews: Number(process.env.MOCK_REQUIRED_REVIEWS ?? 0),
       });
       const vercel = new MockVercel();
-      await vercel.attach(github, files, Number(process.env.MOCK_VERCEL_PORT ?? 0));
+      const stateDir = process.env.MOCK_STATE_DIR ? resolve(REPO_ROOT, process.env.MOCK_STATE_DIR) : null;
+      const stateFile = stateDir ? join(stateDir, `${siteId}.json`) : null;
+      const saved =
+        stateFile && existsSync(stateFile)
+          ? (JSON.parse(readFileSync(stateFile, "utf8")) as {
+              github: MockGitHubState;
+              vercel: MockVercelState;
+            })
+          : null;
+      if (saved) github.restore(saved.github);
+      await vercel.attach(github, files, port, saved?.vercel);
+      if (stateDir && stateFile) {
+        mkdirSync(stateDir, { recursive: true });
+        let timer: NodeJS.Timeout | undefined;
+        const save = () => {
+          clearTimeout(timer);
+          timer = setTimeout(() => {
+            writeFileSync(
+              stateFile,
+              JSON.stringify({ github: github.snapshot(), vercel: vercel.snapshot() }),
+            );
+          }, 200);
+        };
+        github.on(save);
+        vercel.onChange = save;
+        save();
+      }
       const repo = { owner: "test-site", repo: "interior-design" };
       const connector = new GitHubVercelConnector({
         github,

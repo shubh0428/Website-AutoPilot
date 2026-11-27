@@ -1,27 +1,34 @@
-import Link from "next/link";
-import { ScanForm } from "@/components/scan/scan-form";
+import { AgentsShowcase } from "@/components/marketing/agents-showcase";
+import { BeforeAfter } from "@/components/marketing/before-after";
+import { BotsVsHumans } from "@/components/marketing/bots-vs-humans";
+import { DashboardTour } from "@/components/marketing/dashboard-tour";
+import { Faq } from "@/components/marketing/faq";
+import { displaySerif } from "@/components/marketing/fonts";
+import { Hero } from "@/components/marketing/hero";
+import { LoopDemo } from "@/components/marketing/loop-demo";
+import { MarketingEffects } from "@/components/marketing/marketing-effects";
+import { Pricing } from "@/components/marketing/pricing";
+import { SiteFooter } from "@/components/marketing/site-footer";
+import { StackMarquee } from "@/components/marketing/stack-marquee";
 
+// Spec section 24. Every section is server rendered and complete on its own; MarketingEffects adds the
+// scroll effects after the page is idle, and only when the visitor has not asked for reduced motion.
 export default function Landing() {
   return (
-    <main className="mx-auto flex min-h-dvh max-w-[960px] flex-col justify-center gap-8 px-5 py-16">
-      <div className="flex items-center justify-between gap-4">
-        <p className="text-[14px] font-semibold">Autopilot Core</p>
-        <Link
-          href="/sign-in"
-          data-variant="ghost"
-          className="touch-target inline-flex h-9 items-center rounded-[8px] px-3 text-[14px] font-medium hover:bg-surface-2"
-        >
-          Sign in
-        </Link>
-      </div>
-      <h1 className="max-w-[18ch] text-[48px] leading-[1.05] font-semibold">
-        Paste a URL. Get found by Google and AI.
-      </h1>
-      <p className="max-w-[56ch] text-[16px] text-muted">
-        22 agents read your site the way Google, ChatGPT, Claude, Gemini and Perplexity read it, fix what
-        stops them, and keep watching so the fixes stick. Start with a free scan.
-      </p>
-      <ScanForm />
-    </main>
+    <div data-marketing className={`${displaySerif.variable} overflow-x-clip text-[16px]`}>
+      <main>
+        <Hero />
+        <BotsVsHumans />
+        <LoopDemo />
+        <AgentsShowcase />
+        <BeforeAfter />
+        <StackMarquee />
+        <DashboardTour />
+        <Pricing />
+        <Faq />
+      </main>
+      <SiteFooter />
+      <MarketingEffects />
+    </div>
   );
 }

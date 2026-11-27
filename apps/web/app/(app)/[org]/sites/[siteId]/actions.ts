@@ -80,6 +80,21 @@ export async function setAgentPaused(siteId: string, agent: string, paused: bool
   return { ok: true };
 }
 
+/** One click rollback of a live change (spec section 12): Sentinel restores the previous version. */
+export async function rollBackChange(siteId: string, fixId: string): Promise<Result> {
+  const sb = await supabaseServer();
+  const { error } = await sb.rpc("request_job", {
+    _site: siteId,
+    _job_type: "rollback",
+    _input: { fix_id: fixId, reason: "Rolled back from the dashboard" },
+    _idempotency_key: `rollback-${fixId}`,
+  });
+  if (error)
+    return { ok: false, error: rpcError(error.message, "The rollback could not be started. Try again.") };
+  refreshSite();
+  return { ok: true };
+}
+
 /** Approves or rejects a pending change through decide_approval. */
 export async function decideApproval(
   siteId: string,

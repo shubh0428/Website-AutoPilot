@@ -1,6 +1,5 @@
-import { FREE_SCAN } from "@autopilot/core";
 import { NextResponse } from "next/server";
-import { checkScanUrl, clientIp, ipHash, overScanLimit, turnstileOk } from "@/lib/scan";
+import { checkScanUrl, clientIp, ipHash, overScanLimit, scanLimitPerDay, turnstileOk } from "@/lib/scan";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
 const fail = (error: string, status: number) => NextResponse.json({ error }, { status });
@@ -20,7 +19,7 @@ export async function POST(request: Request) {
   const hash = ipHash(ip);
   if (await overScanLimit(hash))
     return fail(
-      `You have used today's ${FREE_SCAN.perIpPerDay} free scans from this network. Try again tomorrow.`,
+      `You have used today's ${scanLimitPerDay()} free scans from this network. Try again tomorrow.`,
       429,
     );
 
