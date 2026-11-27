@@ -1,0 +1,15 @@
+{
+  "phase": "marketing",
+  "base": "http://localhost:3400",
+  "routes": [
+    "/"
+  ],
+  "at": "2026-11-27T23:21:20.869Z",
+  "screenshots": [
+    "docs/screenshots/marketing/home-390.png",
+    "docs/screenshots/marketing/home-768.png",
+    "docs/screenshots/marketing/home-1440.png"
+  ],
+  "problems": [],
+  "warnings": []
+}

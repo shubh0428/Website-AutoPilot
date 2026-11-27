@@ -20,7 +20,11 @@ Paste a URL. A team of 22 AI agents finds every SEO and GEO problem on the site,
 | `packages/connectors` | GitHub, Vercel, database, search, AI assistants, edge, WordPress, Shopify, Webflow, headless CMS, messaging |
 | `supabase/migrations` | Database schema with Row Level Security                                                                     |
 
-## Run it locally
+## Try it locally (no keys needed)
+
+`bash scripts/demo-up.sh` starts local Supabase, the dashboard on http://localhost:3100 and the worker with every outside service mocked, creates the Studio Nord demo and prints the login. `bash scripts/demo-down.sh` stops it; `--reset` on demo-up starts fresh. `scripts/demo-scan.sh <url>` runs a read only scan of a public site, `scripts/demo-fix.sh` runs the fix pipeline for you to approve. Step by step checklist: [LOCAL_TEST_GUIDE.md](LOCAL_TEST_GUIDE.md).
+
+## Run it locally (development)
 
 ```
 pnpm install
