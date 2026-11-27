@@ -38,5 +38,6 @@ export interface SiteRow {
   autopilot_enabled: boolean;
   kill_switch: boolean;
   approval_mode: string;
+  trust_month_started: string | null;
   timezone: string;
 }

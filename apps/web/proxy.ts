@@ -1,7 +1,17 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const PUBLIC_PREFIXES = ["/", "/sign-in", "/auth", "/scan", "/api/scan", "/api/webhooks", "/bot", "/pricing"];
+const PUBLIC_PREFIXES = [
+  "/",
+  "/sign-in",
+  "/auth",
+  "/scan",
+  "/api/scan",
+  "/api/webhooks",
+  "/approve",
+  "/bot",
+  "/pricing",
+];
 
 function isPublic(path: string) {
   if (path === "/") return true;
@@ -25,9 +35,11 @@ export async function proxy(request: NextRequest) {
       },
     },
   );
-  const { data } = await supabase.auth.getUser();
+  // getClaims refreshes an expired session, then verifies the JWT against the project's signing keys
+  // locally (keys cached), so most requests skip a round trip to the auth server.
+  const { data } = await supabase.auth.getClaims();
   const path = request.nextUrl.pathname;
-  if (!data.user && !isPublic(path)) {
+  if (!data?.claims && !isPublic(path)) {
     const url = request.nextUrl.clone();
     url.pathname = "/sign-in";
     url.search = `?next=${encodeURIComponent(path + request.nextUrl.search)}`;

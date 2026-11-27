@@ -179,6 +179,25 @@ textarea,
   animation: type-on 420ms steps(28, end) both;
 }
 
+/* Handoff beam between agent cards: draws in 450 ms, then fades (DESIGN.md section 3). */
+@keyframes beam {
+  0% {
+    stroke-dashoffset: var(--len);
+    opacity: 0.9;
+  }
+  60% {
+    stroke-dashoffset: 0;
+    opacity: 0.9;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+}
+.beam {
+  animation: beam 750ms var(--ease-out) forwards;
+}
+
 @keyframes particle {
   from {
     left: -4px;

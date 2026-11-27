@@ -293,7 +293,7 @@ export function ScanResult({ scanId, result }: { scanId: string; result: FreeSca
             approval.
           </p>
           <Link
-            href="/sign-in?next=/onboarding"
+            href={`/sign-in?next=${encodeURIComponent(`/onboarding?scan=${scanId}`)}`}
             data-variant="primary"
             className="touch-target inline-flex min-h-11 w-fit items-center gap-2 rounded-[8px] bg-accent px-4 py-2 text-[15px] font-medium text-accent-ink hover:brightness-110"
           >

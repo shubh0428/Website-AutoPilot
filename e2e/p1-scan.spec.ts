@@ -49,7 +49,7 @@ test("free scan of the fixture site: live agents, then scores, issues with evide
   ).toBeAttached();
   await expect(
     page.getByRole("link", { name: "Connect your site to fix this automatically" }),
-  ).toHaveAttribute("href", "/sign-in?next=/onboarding");
+  ).toHaveAttribute("href", `/sign-in?next=${encodeURIComponent(`/onboarding?scan=${scanId}`)}`);
 
   // Private pages are reported, never opened.
   const adminHits = site.hits.filter((h) => h.slice(h.lastIndexOf("|") + 1).startsWith("/admin"));

@@ -1,15 +1,14 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import dynamic from "next/dynamic";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Activity, Play } from "lucide-react";
-import { AGENTS, LAYERS, type AgentName } from "@autopilot/core";
-import type { RealtimeChannel } from "@supabase/supabase-js";
-import { supabaseBrowser } from "@/lib/supabase/client";
+import { AGENTS, LAYERS } from "@autopilot/core/agents";
+import type { AgentName } from "@autopilot/core";
+import type { RealtimeChannel, SupabaseClient } from "@supabase/supabase-js";
 import { toMs } from "@/lib/format";
 import type { AgentEventRow, AgentStatusRow } from "@/lib/rows";
 import { AgentCard } from "./agent-card";
-import { AgentDrawer } from "./agent-drawer";
 import { ActivityStream } from "./activity-stream";
 import { PipelineStrip } from "./pipeline-strip";
 import type { DisplayState } from "./state-pill";
@@ -17,9 +16,24 @@ import { Button } from "./ui/button";
 import { useToast } from "./toast";
 import { cn } from "./ui/cn";
 
+// The drawer pulls in the Supabase client and only matters once a card is opened: keep it off first paint.
+const AgentDrawer = dynamic(() => import("./agent-drawer").then((m) => m.AgentDrawer), { ssr: false });
+
 const DONE_FLASH_MS = 6000;
 const FLUSH_MS = 250;
 const MAX_EVENTS = 200;
+const BUSY: DisplayState[] = ["working", "thinking", "queued"];
+/** Mobile list order: what needs the owner first, then work in flight, then quiet agents. */
+const ACTIVITY_RANK: Record<DisplayState, number> = {
+  waiting_approval: 0,
+  error: 1,
+  blocked: 2,
+  working: 3,
+  thinking: 3,
+  queued: 4,
+  done: 5,
+  idle: 6,
+};
 
 interface Beam {
   id: string;
@@ -56,7 +70,14 @@ export function AgentFloor(props: AgentFloorProps) {
   const router = useRouter();
   const pathname = usePathname();
   const search = useSearchParams();
-  const reduceMotion = useReducedMotion();
+  const [reduceMotion, setReduceMotion] = useState(false);
+  useEffect(() => {
+    const q = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const sync = () => setReduceMotion(q.matches);
+    sync();
+    q.addEventListener("change", sync);
+    return () => q.removeEventListener("change", sync);
+  }, []);
   const toast = useToast();
 
   const [statuses, setStatuses] = useState<Record<string, AgentStatusRow>>(() =>
@@ -72,16 +93,21 @@ export function AgentFloor(props: AgentFloorProps) {
 
   const containerRef = useRef<HTMLDivElement>(null);
   const cardRefs = useRef(new Map<string, HTMLDivElement>());
+  const refCallbacks = useRef(new Map<string, (el: HTMLDivElement | null) => void>());
   const buffer = useRef<{ status: AgentStatusRow[]; events: AgentEventRow[] }>({ status: [], events: [] });
   const seenEvents = useRef(new Set(initialEvents.map((e) => e.id)));
 
   // Realtime: agent_status and agent_events for this site, batched every 250 ms.
   useEffect(() => {
-    const sb = supabaseBrowser();
+    let client: SupabaseClient | null = null;
     let resyncTimer: ReturnType<typeof setTimeout> | undefined;
     let channel: RealtimeChannel | null = null;
     let cancelled = false;
     void (async () => {
+      // Loaded after first paint: the realtime client is the largest script on this page.
+      const { supabaseBrowser } = await import("@/lib/supabase/client");
+      if (cancelled) return;
+      const sb = (client = supabaseBrowser());
       // Realtime must join with the user's JWT, otherwise RLS hides every row from this channel.
       const { data: auth } = await sb.auth.getSession();
       if (auth.session) await sb.realtime.setAuth(auth.session.access_token);
@@ -130,11 +156,14 @@ export function AgentFloor(props: AgentFloorProps) {
       buffer.current = { status: [], events: [] };
       if (status.length) {
         setStatuses((prev) => {
-          const next = { ...prev };
+          let next = prev;
           for (const s of status) {
             const cur = next[s.agent];
-            // Never let an older snapshot overwrite a newer live update.
-            if (!cur || toMs(s.last_event_at) >= toMs(cur.last_event_at)) next[s.agent] = s;
+            // Never let an older snapshot overwrite a newer live update, and keep the same object when
+            // nothing changed (resync returns identical rows) so the cards do not re-render.
+            if (cur && (toMs(s.last_event_at) < toMs(cur.last_event_at) || sameStatus(cur, s))) continue;
+            if (next === prev) next = { ...prev };
+            next[s.agent] = s;
           }
           return next;
         });
@@ -162,15 +191,17 @@ export function AgentFloor(props: AgentFloorProps) {
       cancelled = true;
       clearInterval(timer);
       clearTimeout(resyncTimer);
-      if (channel) void sb.removeChannel(channel);
+      if (channel && client) void client.removeChannel(channel);
     };
   }, [siteId]);
 
-  // Clock for the done flash and relative times.
+  // Clock: re-render when the next done flash ends, and every 30 s so relative times stay fresh.
+  // A one second tick would re-render all 22 cards every second for nothing.
   useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(t);
-  }, []);
+    const next = Math.min(...Object.values(doneUntil).filter((t) => t > Date.now()));
+    const t = setTimeout(() => setNow(Date.now()), Number.isFinite(next) ? next - Date.now() + 50 : 30_000);
+    return () => clearTimeout(t);
+  }, [doneUntil, now]);
 
   const displayState = useCallback(
     (agent: AgentName): DisplayState => {
@@ -183,13 +214,19 @@ export function AgentFloor(props: AgentFloorProps) {
   );
 
   const selected = search.get("agent") as AgentName | null;
-  const setSelected = (agent: AgentName | null) => {
-    const q = new URLSearchParams(search.toString());
-    if (agent) q.set("agent", agent);
-    else q.delete("agent");
-    router.replace(`${pathname}${q.size ? `?${q}` : ""}`, { scroll: false });
-  };
+  // Reads the live URL so the callback stays stable and memoised cards do not re-render on every change.
+  const setSelected = useCallback(
+    (agent: AgentName | null) => {
+      const q = new URLSearchParams(window.location.search);
+      if (agent) q.set("agent", agent);
+      else q.delete("agent");
+      router.replace(`${pathname}${q.size ? `?${q}` : ""}`, { scroll: false });
+    },
+    [router, pathname],
+  );
 
+  // Last 3 events per agent. An agent whose events did not change keeps the same array (memoised cards).
+  const recentCache = useRef(new Map<string, AgentEventRow[]>());
   const recentByAgent = useMemo(() => {
     const m = new Map<string, AgentEventRow[]>();
     for (const e of events) {
@@ -197,20 +234,35 @@ export function AgentFloor(props: AgentFloorProps) {
       if (list.length < 3) list.push(e);
       m.set(e.agent, list);
     }
+    for (const [agent, list] of m) {
+      const prev = recentCache.current.get(agent);
+      if (prev && prev.length === list.length && prev.every((e, i) => e.id === list[i]!.id))
+        m.set(agent, prev);
+    }
+    recentCache.current = m;
     return m;
   }, [events]);
 
-  const activeCount = AGENTS.filter((a) =>
-    ["working", "thinking", "queued"].includes(displayState(a.name)),
-  ).length;
+  const activeCount = AGENTS.filter((a) => BUSY.includes(displayState(a.name))).length;
+  const attention = [
+    { state: "waiting_approval", label: "waiting for you", dot: "bg-warn" },
+    { state: "blocked", label: "blocked", dot: "border border-muted" },
+    { state: "error", label: "with errors", dot: "bg-bad" },
+  ]
+    .map((a) => ({ ...a, count: AGENTS.filter((m) => displayState(m.name) === a.state).length }))
+    .filter((a) => a.count > 0);
 
-  // Mobile: one list sorted by most recent activity.
+  // Mobile: one list, agents that need attention or are busy first, then by most recent activity.
   const byActivity = useMemo(
     () =>
-      [...AGENTS].sort(
-        (a, b) => toMs(statuses[b.name]?.last_event_at) - toMs(statuses[a.name]?.last_event_at),
-      ),
-    [statuses],
+      [...AGENTS].sort((a, b) => {
+        const rank = (n: AgentName) => ACTIVITY_RANK[displayState(n)];
+        return (
+          rank(a.name) - rank(b.name) ||
+          toMs(statuses[b.name]?.last_event_at) - toMs(statuses[a.name]?.last_event_at)
+        );
+      }),
+    [statuses, displayState],
   );
 
   const runTest = () =>
@@ -220,19 +272,27 @@ export function AgentFloor(props: AgentFloorProps) {
       else toast.show({ message: "Test job queued. Watch Conductor, Scout and Doctor." });
     });
 
-  const card = (name: AgentName, trackPosition = false) => {
+  // One set of cards for every width. Below md the layer wrappers collapse (display: contents) and the
+  // cards become one list ordered by activity through the CSS order property, so the DOM is not doubled.
+  const mobileOrder = new Map(byActivity.map((a, i) => [a.name, i]));
+  // One stable ref callback per card, so memoised cards are not detached and re-attached every render.
+  const cardRef = (name: AgentName) => {
+    let cb = refCallbacks.current.get(name);
+    if (!cb) {
+      cb = (el: HTMLDivElement | null) => {
+        if (el) cardRefs.current.set(name, el);
+        else cardRefs.current.delete(name);
+      };
+      refCallbacks.current.set(name, cb);
+    }
+    return cb;
+  };
+  const card = (name: AgentName) => {
     const meta = AGENTS.find((a) => a.name === name)!;
     return (
       <AgentCard
         key={name}
-        ref={
-          trackPosition
-            ? (el) => {
-                if (el) cardRefs.current.set(name, el);
-                else cardRefs.current.delete(name);
-              }
-            : undefined
-        }
+        ref={cardRef(name)}
         meta={meta}
         status={statuses[name]}
         displayState={displayState(name)}
@@ -241,9 +301,9 @@ export function AgentFloor(props: AgentFloorProps) {
         selected={selected === name}
         isAdmin={isAdmin}
         footer={usage[name]}
-        connectHref={`${basePath}/connections`}
-        reviewHref={`${basePath}/approvals`}
-        onOpen={() => setSelected(name)}
+        basePath={basePath}
+        mobileOrder={mobileOrder.get(name) ?? 0}
+        onOpen={setSelected}
       />
     );
   };
@@ -252,9 +312,9 @@ export function AgentFloor(props: AgentFloorProps) {
     <div className="flex min-h-0 gap-6">
       <div className="min-w-0 flex-1">
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <LiveDot state={killSwitch ? "offline" : live} />
-            <p className="text-[13px] text-muted">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
+            <p className="flex items-center gap-3 text-[13px] text-muted">
+              <LiveDot state={killSwitch ? "offline" : live} />
               {killSwitch
                 ? "Paused by the kill switch"
                 : live === "live"
@@ -263,6 +323,20 @@ export function AgentFloor(props: AgentFloorProps) {
                     ? "Connecting to live updates"
                     : "Live updates paused, reconnecting"}
             </p>
+            {attention.length > 0 ? (
+              <ul
+                className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]"
+                aria-label="Needs attention"
+              >
+                {attention.map((a) => (
+                  <li key={a.label} className="flex items-center gap-1.5">
+                    <span aria-hidden className={cn("size-1.5 rounded-full", a.dot)} />
+                    <span className="tabular font-mono text-[12px]">{a.count}</span>
+                    <span className="text-muted">{a.label}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
           </div>
           <div className="flex items-center gap-2">
             <Button
@@ -283,15 +357,14 @@ export function AgentFloor(props: AgentFloorProps) {
           </div>
         </div>
 
-        <PipelineStrip statuses={statuses} displayState={displayState} />
+        <PipelineStrip displayState={displayState} />
 
-        {/* Desktop and tablet: rows by layer */}
-        <div ref={containerRef} className="relative mt-6 hidden flex-col gap-8 md:flex">
+        <div ref={containerRef} className="relative mt-6 flex flex-col gap-3 md:gap-8">
           {LAYERS.map((layer) => {
             const agents = AGENTS.filter((a) => a.layer === layer.id);
             return (
-              <section key={layer.id} aria-labelledby={`layer-${layer.id}`}>
-                <div className="mb-3 flex items-baseline gap-3">
+              <section key={layer.id} aria-labelledby={`layer-${layer.id}`} className="contents md:block">
+                <div className="mb-3 hidden items-baseline gap-3 md:flex">
                   <h2 id={`layer-${layer.id}`} className="flex items-center gap-2 text-[14px] font-semibold">
                     <span
                       aria-hidden
@@ -304,13 +377,13 @@ export function AgentFloor(props: AgentFloorProps) {
                 </div>
                 <div
                   className={cn(
-                    "grid gap-3",
+                    "contents md:grid md:gap-3",
                     agents.length === 1
                       ? "md:grid-cols-2 lg:grid-cols-3"
                       : "md:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4",
                   )}
                 >
-                  {agents.map((a) => card(a.name, true))}
+                  {agents.map((a) => card(a.name))}
                 </div>
               </section>
             );
@@ -323,9 +396,6 @@ export function AgentFloor(props: AgentFloorProps) {
             onDone={(id) => setBeams((b) => b.filter((x) => x.id !== id))}
           />
         </div>
-
-        {/* Mobile: vertical list sorted by activity */}
-        <div className="mt-6 flex flex-col gap-3 md:hidden">{byActivity.map((a) => card(a.name))}</div>
       </div>
 
       <ActivityStream
@@ -338,13 +408,30 @@ export function AgentFloor(props: AgentFloorProps) {
       <AgentDrawer
         agent={selected && AGENTS.some((a) => a.name === selected) ? selected : null}
         siteId={siteId}
+        basePath={basePath}
         status={selected ? statuses[selected] : undefined}
         displayState={selected ? displayState(selected) : "idle"}
-        events={events.filter((e) => e.agent === selected)}
+        liveEvents={events.filter((e) => e.agent === selected)}
         isAdmin={isAdmin}
         onClose={() => setSelected(null)}
       />
     </div>
+  );
+}
+
+/** True when a status row carries nothing new for the card (Realtime and REST format timestamps differently). */
+function sameStatus(a: AgentStatusRow, b: AgentStatusRow): boolean {
+  return (
+    a.state === b.state &&
+    a.current_task_plain === b.current_task_plain &&
+    Number(a.progress ?? -1) === Number(b.progress ?? -1) &&
+    a.blocked_by === b.blocked_by &&
+    a.paused === b.paused &&
+    a.run_id === b.run_id &&
+    a.today_found === b.today_found &&
+    a.today_fixed === b.today_fixed &&
+    toMs(a.last_event_at) === toMs(b.last_event_at) &&
+    JSON.stringify(a.last_change) === JSON.stringify(b.last_change)
   );
 }
 
@@ -394,33 +481,28 @@ function BeamLayer({
       width={box.width}
       height={box.height}
     >
-      <AnimatePresence>
-        {beams.map((b) => {
-          const a = centre(b.from);
-          const c = centre(b.to);
-          if (!a || !c) return null;
-          return (
-            <motion.line
-              key={b.id}
-              x1={a.x}
-              y1={a.y}
-              x2={c.x}
-              y2={c.y}
-              stroke="var(--accent)"
-              strokeWidth={2}
-              strokeLinecap="round"
-              initial={{ pathLength: 0, opacity: 0.9 }}
-              animate={{ pathLength: 1, opacity: [0.9, 0.9, 0] }}
-              exit={{ opacity: 0 }}
-              transition={{
-                duration: 0.45,
-                ease: [0.22, 1, 0.36, 1],
-                opacity: { duration: 0.75, times: [0, 0.6, 1] },
-              }}
-            />
-          );
-        })}
-      </AnimatePresence>
+      {beams.map((b) => {
+        const a = centre(b.from);
+        const c = centre(b.to);
+        if (!a || !c) return null;
+        const len = Math.ceil(Math.hypot(c.x - a.x, c.y - a.y));
+        // CSS draws the line in 450 ms then fades it (globals.css .beam); no animation library needed.
+        return (
+          <line
+            key={b.id}
+            className="beam"
+            x1={a.x}
+            y1={a.y}
+            x2={c.x}
+            y2={c.y}
+            stroke="var(--accent)"
+            strokeWidth={2}
+            strokeLinecap="round"
+            strokeDasharray={len}
+            style={{ "--len": len } as React.CSSProperties}
+          />
+        );
+      })}
     </svg>
   );
 }

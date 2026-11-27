@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@autopilot/agents": "workspace:*",
+    "@autopilot/connectors": "workspace:*",
     "@autopilot/core": "workspace:*",
     "@autopilot/rules": "workspace:*",
     "@autopilot/ui": "workspace:*",

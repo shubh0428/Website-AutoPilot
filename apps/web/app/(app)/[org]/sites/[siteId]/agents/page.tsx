@@ -10,21 +10,22 @@ export const metadata: Metadata = { title: "Agent floor" };
 
 export default async function AgentsPage({ params }: { params: Promise<{ org: string; siteId: string }> }) {
   const { org, siteId } = await params;
-  const ctx = await requireSite(org, siteId);
   const sb = await supabaseServer();
   const since = new Date(Date.now() - 7 * 86_400_000);
   since.setUTCHours(0, 0, 0, 0);
   const today = new Date();
   today.setUTCHours(0, 0, 0, 0);
 
-  const [{ data: status }, { data: events }, { data: weekly }, { data: runs }] = await Promise.all([
+  // RLS scopes every query to members, so they run alongside the membership check.
+  const [ctx, { data: status }, { data: events }, { data: weekly }, { data: runs }] = await Promise.all([
+    requireSite(org, siteId),
     sb.from("agent_status").select("*").eq("site_id", siteId),
     sb
       .from("agent_events")
       .select("*")
       .eq("site_id", siteId)
       .order("created_at", { ascending: false })
-      .limit(100),
+      .limit(60),
     sb
       .from("agent_events")
       .select("agent, created_at, kind")

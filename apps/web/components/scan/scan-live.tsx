@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AGENT_BY_NAME, FREE_SCAN, LAYER_BY_ID, scanChannel, type ScanBroadcast } from "@autopilot/core";
+import { AGENT_BY_NAME, LAYER_BY_ID } from "@autopilot/core/agents";
+import { FREE_SCAN, scanChannel, type ScanBroadcast } from "@autopilot/core/scan";
 import { AgentGlyph } from "@/components/agent-glyph";
 import { StatePill } from "@/components/state-pill";
 import { cn } from "@/components/ui/cn";
