@@ -1,9 +1,13 @@
 import type { JobType } from "@autopilot/core";
 import type { JobHandler } from "./context";
 import { demoGraph } from "../graphs/demo";
+import { freeScanGraph } from "../graphs/free-scan";
+import { fullScanGraph } from "../graphs/full-scan";
 
 const handlers: Partial<Record<JobType, JobHandler>> = {
   demo: demoGraph,
+  free_scan: freeScanGraph,
+  full_scan: fullScanGraph,
 };
 
 export function registerHandler(type: JobType, handler: JobHandler) {

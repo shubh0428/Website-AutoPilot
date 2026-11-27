@@ -15,7 +15,19 @@ export interface EmitOptions {
 
 const THOUGHT_MIN_INTERVAL_MS = 5000;
 
-export class Emitter {
+/** What a graph needs to report progress: the Agent Floor (Emitter) or a free scan broadcast. */
+export interface AgentReporter {
+  emit(agent: AgentName, kind: AgentEventKind, message: string, opts?: EmitOptions): Promise<void>;
+  status(
+    agent: AgentName,
+    state: AgentState,
+    message: string,
+    opts?: Omit<EmitOptions, "state">,
+  ): Promise<void>;
+  handoff(from: AgentName, to: AgentName, message: string): Promise<void>;
+}
+
+export class Emitter implements AgentReporter {
   private lastThought = new Map<string, number>();
 
   constructor(
