@@ -17,6 +17,7 @@ const env = {
   DEMO_STEP_MS: "500",
   WORKER_POLL_MS: "300",
   PORT: "8181",
+  ALLOW_LOCAL_SCANS: "1",
 };
 
 export default defineConfig({
