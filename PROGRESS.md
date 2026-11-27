@@ -21,6 +21,8 @@ Where the Autopilot Core build stands. Read this first when resuming. Spec: `AUT
 
 Next step: the owner's actions at the end of README (keys in BLOCKERS.md order, Vercel and Railway logins, test site details). Then: deploy web to Vercel (root `apps/web`) and the worker to Railway (`railway.json`, `apps/worker/Dockerfile`), run the P3 acceptance on the real test site, swap each mock for its real key one by one (`*_MOCK` flags in `.env.example`), and start P10 (RichKey, out of scope of this build). All migrations up to `20261128000013` are applied to the remote project.
 
+Last verified state (commit `b7c9a90`): GitHub Actions CI green on `main` (secret scan; typecheck, lint, unit tests, dashes, slop, contrast, seed; 14 integration files with 59 tests; 5 desktop e2e tests). Locally the same suites pass. The worker Docker image was not rebuilt locally this round (the machine's disk was full); Railway builds it from `apps/worker/Dockerfile`.
+
 ## How to run locally
 
 ```
