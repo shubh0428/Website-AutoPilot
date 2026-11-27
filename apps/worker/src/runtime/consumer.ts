@@ -1,0 +1,205 @@
+// Queue consumer: reads pgmq, runs the graph for each job, records the outcome.
+import { jobMessageSchema, WRITE_JOBS, type QueueName } from "@autopilot/core";
+import { db } from "../supabase";
+import { env } from "../env";
+import type { JobContext } from "./context";
+import { siteFromRow } from "./context";
+import { Emitter } from "./emitter";
+import { CostMeter, createLLMs } from "./llm";
+import { handlerFor, URGENT_JOBS } from "./router";
+import { AbortError, RetryableError } from "./sleep";
+import { createStorage } from "./storage";
+import { log } from "./log";
+
+export interface QueueRecord {
+  msg_id: number;
+  read_ct: number;
+  enqueued_at: string;
+  message: unknown;
+}
+
+const MAX_ATTEMPTS = 3;
+const VISIBILITY_SECONDS = 600;
+const KILL_POLL_MS = 2000;
+
+export async function readOne(queue: QueueName): Promise<QueueRecord | null> {
+  const { data, error } = await db().rpc("read_jobs", { _queue: queue, _vt: VISIBILITY_SECONDS, _qty: 1 });
+  if (error) throw new Error(`read_jobs(${queue}) failed: ${error.message}`);
+  return (data as QueueRecord[] | null)?.[0] ?? null;
+}
+
+async function spentToday(siteId: string): Promise<number> {
+  const since = new Date();
+  since.setUTCHours(0, 0, 0, 0);
+  const { data } = await db()
+    .from("agent_runs")
+    .select("cost_usd")
+    .eq("site_id", siteId)
+    .gte("created_at", since.toISOString());
+  return (data ?? []).reduce((s, r) => s + Number(r.cost_usd ?? 0), 0);
+}
+
+export async function processRecord(
+  queue: QueueName,
+  rec: QueueRecord,
+): Promise<"done" | "retry" | "dropped"> {
+  const client = db();
+  const parsed = jobMessageSchema.safeParse(rec.message);
+  if (!parsed.success) {
+    log.warn("invalid job message, archiving", { queue, msgId: rec.msg_id });
+    await client.rpc("archive_job", { _queue: queue, _msg_id: rec.msg_id });
+    return "dropped";
+  }
+  const msg = parsed.data;
+  const runId = msg.run_id ?? null;
+  const handler = handlerFor(msg.job_type);
+
+  const setRun = async (patch: Record<string, unknown>) => {
+    if (runId) await client.from("agent_runs").update(patch).eq("id", runId);
+  };
+
+  if (!handler) {
+    await setRun({
+      status: "failed",
+      error_plain: `No handler for ${msg.job_type} yet`,
+      finished_at: new Date().toISOString(),
+    });
+    await client.rpc("archive_job", { _queue: queue, _msg_id: rec.msg_id });
+    return "dropped";
+  }
+
+  let site = null;
+  let emitter: Emitter | null = null;
+  if (msg.site_id) {
+    const { data: siteRow } = await client.from("sites").select("*").eq("id", msg.site_id).maybeSingle();
+    if (!siteRow) {
+      await client.rpc("archive_job", { _queue: queue, _msg_id: rec.msg_id });
+      return "dropped";
+    }
+    site = siteFromRow(siteRow);
+    emitter = new Emitter(client, site.id, runId);
+    if (site.killSwitch) {
+      await setRun({
+        status: "cancelled",
+        error_plain: "Stopped by the kill switch",
+        finished_at: new Date().toISOString(),
+      });
+      await client.rpc("archive_job", { _queue: queue, _msg_id: rec.msg_id });
+      return "dropped";
+    }
+    const budget = Number(siteRow.daily_budget_usd ?? env.dailyBudgetDefault);
+    if (!URGENT_JOBS.has(msg.job_type) && (await spentToday(site.id)) >= budget) {
+      await emitter.status(
+        "Conductor",
+        "blocked",
+        "Daily budget reached, non urgent work waits until tomorrow",
+        {
+          blockedBy: "budget",
+        },
+      );
+      await setRun({
+        status: "cancelled",
+        error_plain: "Daily budget reached",
+        finished_at: new Date().toISOString(),
+      });
+      await client.rpc("archive_job", { _queue: queue, _msg_id: rec.msg_id });
+      return "dropped";
+    }
+  }
+
+  const holder = `${runId ?? rec.msg_id}`;
+  const needsLock = WRITE_JOBS.has(msg.job_type) && msg.site_id;
+  if (needsLock) {
+    const { data: got } = await client.rpc("acquire_site_lock", {
+      _site: msg.site_id,
+      _holder: holder,
+      _ttl_seconds: 900,
+    });
+    if (!got) {
+      await client.rpc("retry_job_later", { _queue: queue, _msg_id: rec.msg_id, _delay_seconds: 30 });
+      return "retry";
+    }
+  }
+
+  const controller = new AbortController();
+  const killTimer = msg.site_id
+    ? setInterval(async () => {
+        const { data } = await client
+          .from("sites")
+          .select("kill_switch")
+          .eq("id", msg.site_id!)
+          .maybeSingle();
+        if (data?.kill_switch) controller.abort();
+      }, KILL_POLL_MS)
+    : null;
+
+  const meter = new CostMeter();
+  const maxUsd = site ? Number(env.dailyBudgetDefault) : 1;
+  const ctx: JobContext = {
+    db: client,
+    msg,
+    runId,
+    site,
+    emitter,
+    llm: createLLMs(meter),
+    meter,
+    storage: createStorage(client),
+    signal: controller.signal,
+    budget: { maxUsd, spentUsd: () => meter.spent },
+  };
+
+  await setRun({ status: "running", attempt: rec.read_ct, started_at: new Date().toISOString() });
+  try {
+    const output = await handler(ctx);
+    await setRun({
+      status: "succeeded",
+      output,
+      finished_at: new Date().toISOString(),
+      tokens_in: meter.tokensIn,
+      tokens_out: meter.tokensOut,
+      cost_usd: meter.spent,
+    });
+    await client.rpc("ack_job", { _queue: queue, _msg_id: rec.msg_id });
+    return "done";
+  } catch (err) {
+    const e = err as Error;
+    if (e instanceof AbortError || controller.signal.aborted) {
+      await setRun({
+        status: "cancelled",
+        error_plain: "Stopped by the kill switch",
+        finished_at: new Date().toISOString(),
+      });
+      await client.rpc("archive_job", { _queue: queue, _msg_id: rec.msg_id });
+      return "dropped";
+    }
+    if (e instanceof RetryableError && rec.read_ct < MAX_ATTEMPTS) {
+      const delay = 10 * 2 ** (rec.read_ct - 1);
+      await setRun({ status: "queued", error_plain: `Network problem, retrying in ${delay} seconds` });
+      await client.rpc("retry_job_later", { _queue: queue, _msg_id: rec.msg_id, _delay_seconds: delay });
+      return "retry";
+    }
+    log.error("job failed", { queue, jobType: msg.job_type, runId, error: e.message });
+    await setRun({
+      status: "failed",
+      error_plain: e.message.slice(0, 500),
+      finished_at: new Date().toISOString(),
+      tokens_in: meter.tokensIn,
+      tokens_out: meter.tokensOut,
+      cost_usd: meter.spent,
+    });
+    if (emitter) {
+      await emitter
+        .status(
+          "Conductor",
+          "error",
+          `The ${msg.job_type.replace(/_/g, " ")} job failed. Details are in the run log.`,
+        )
+        .catch(() => undefined);
+    }
+    await client.rpc("archive_job", { _queue: queue, _msg_id: rec.msg_id });
+    return "dropped";
+  } finally {
+    if (killTimer) clearInterval(killTimer);
+    if (needsLock) await client.rpc("release_site_lock", { _site: msg.site_id, _holder: holder });
+  }
+}
