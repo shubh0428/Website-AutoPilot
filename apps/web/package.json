@@ -1,0 +1,39 @@
+{
+  "name": "@autopilot/web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc -p tsconfig.json",
+    "lint": "eslint app components lib",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@autopilot/agents": "workspace:*",
+    "@autopilot/core": "workspace:*",
+    "@autopilot/rules": "workspace:*",
+    "@autopilot/ui": "workspace:*",
+    "@radix-ui/react-dialog": "1.3.1",
+    "@supabase/ssr": "0.12.7",
+    "@supabase/supabase-js": "2.119.2",
+    "clsx": "2.1.1",
+    "cmdk": "1.1.1",
+    "geist": "1.9.2",
+    "lucide-react": "1.82.0",
+    "motion": "14.14.0",
+    "next": "16.4.6",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "server-only": "^0.0.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "4.3.5",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "tailwindcss": "4.3.5"
+  }
+}
