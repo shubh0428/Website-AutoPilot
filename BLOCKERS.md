@@ -48,3 +48,7 @@ Further rows are added phase by phase below.
 ### Status: GitHub App (rows 5 and 15 are done)
 
 GitHub App `autopilot-cores` (App ID 5978628) is owned by `shubh0428` and installed on selected repositories. Web (Vercel) has `GITHUB_APP_SLUG` and `GITHUB_APP_WEBHOOK_SECRET`; the worker (Railway) has `GITHUB_APP_ID` and `GITHUB_APP_PRIVATE_KEY` and `APP_URL`. The private key lives only in a local `*.pem` file that Git ignores and in Railway's variables. To test a site, add its repository under github.com/settings/installations, Configure, Repository access.
+
+### Known issue before inviting anyone else (security)
+
+`/api/oauth/github/callback` saves the `installation_id` from the query string without proving the signed in user owns that GitHub installation, and installation ids are plain numbers. Anyone who can sign up could attach someone else's installation to their own site and, as that site's approver, have agents change another account's repository. Until this is fixed: turn off "Allow new users to sign up" in Supabase Authentication, Sign In / Providers, so only existing accounts can sign in. The fix is to require GitHub user authorization during install (turn on "Request user authorization" on the GitHub App, set `GITHUB_APP_CLIENT_ID` and `GITHUB_APP_CLIENT_SECRET`) and check with the user's token that they can access the installation before saving it.
