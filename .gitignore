@@ -18,3 +18,7 @@ supabase/.branches/
 
 # Local demo runtime state (ids, logs, pid files, mock repo); never committed
 .demo/
+
+# Private keys (GitHub App key etc.) must never be committed
+*.pem
+*.private-key.pem
