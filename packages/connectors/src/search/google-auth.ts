@@ -23,6 +23,79 @@ export function parseServiceAccount(json: string | undefined): ServiceAccount | 
   }
 }
 
+/** Plain English reason a GOOGLE_SERVICE_ACCOUNT_JSON value cannot be used, or null when it is fine. Never echoes the value. */
+export function serviceAccountProblem(json: string | undefined): string | null {
+  if (!json) return "GOOGLE_SERVICE_ACCOUNT_JSON is not set, so Google data is switched off.";
+  let parsed: Partial<ServiceAccount>;
+  try {
+    parsed = JSON.parse(json) as Partial<ServiceAccount>;
+  } catch {
+    return "GOOGLE_SERVICE_ACCOUNT_JSON is set but is not valid JSON. Paste the whole key file as one line.";
+  }
+  if (!parsed.client_email)
+    return "GOOGLE_SERVICE_ACCOUNT_JSON has no client_email: it is not a service account key.";
+  if (!parsed.private_key?.includes("PRIVATE KEY"))
+    return "GOOGLE_SERVICE_ACCOUNT_JSON has no private_key: it is not a service account key.";
+  return null;
+}
+
+/** What went wrong with a Google call, so a missing API is never mistaken for missing access. */
+export type GoogleFailureKind = "api_disabled" | "no_access" | "bad_key" | "other";
+
+export class GoogleApiError extends Error {
+  override name = "GoogleApiError";
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly kind: GoogleFailureKind,
+    readonly reason: string | null,
+  ) {
+    super(message);
+  }
+}
+
+interface GoogleErrorBody {
+  error?:
+    | string
+    | {
+        message?: string;
+        status?: string;
+        errors?: { reason?: string }[];
+        details?: { reason?: string }[];
+      };
+  error_description?: string;
+}
+
+/** Reads Google's error body (it never contains our key) and classifies it. */
+async function failure(res: Response, what: string, tokenCall: boolean): Promise<GoogleApiError> {
+  const body = (await res.json().catch(() => null)) as GoogleErrorBody | null;
+  const err = body?.error;
+  const detail = typeof err === "string" ? err : err?.status;
+  const text = (typeof err === "string" ? (body?.error_description ?? err) : (err?.message ?? "")).slice(
+    0,
+    240,
+  );
+  const reason =
+    (typeof err === "object" ? (err?.details?.[0]?.reason ?? err?.errors?.[0]?.reason) : null) ??
+    detail ??
+    null;
+  let kind: GoogleFailureKind = "other";
+  if (tokenCall) kind = "bad_key";
+  else if (
+    reason === "SERVICE_DISABLED" ||
+    reason === "accessNotConfigured" ||
+    /has not been used in project|is disabled|API has not been enabled/i.test(text)
+  )
+    kind = "api_disabled";
+  else if (res.status === 401 || res.status === 403 || res.status === 404) kind = "no_access";
+  return new GoogleApiError(
+    `${what} failed with status ${res.status}${reason ? ` (${reason})` : ""}${text ? `: ${text}` : ""}`,
+    res.status,
+    kind,
+    reason,
+  );
+}
+
 export class GoogleAuth {
   private cache = new Map<string, { token: string; exp: number }>();
 
@@ -52,7 +125,7 @@ export class GoogleAuth {
         assertion,
       }).toString(),
     });
-    if (!res.ok) throw new Error(`Google token request failed with status ${res.status}`);
+    if (!res.ok) throw await failure(res, "Google token request", true);
     const j = (await res.json()) as { access_token: string; expires_in: number };
     this.cache.set(scope, { token: j.access_token, exp: Date.now() + j.expires_in * 1000 });
     return j.access_token;
@@ -67,11 +140,7 @@ export class GoogleAuth {
       },
       body: body ? JSON.stringify(body) : undefined,
     });
-    if (!res.ok)
-      throw Object.assign(
-        new Error(`Google API ${method} ${new URL(url).pathname} failed with status ${res.status}`),
-        { status: res.status },
-      );
+    if (!res.ok) throw await failure(res, `Google API ${method} ${new URL(url).pathname}`, false);
     const text = await res.text();
     return (text ? JSON.parse(text) : {}) as T;
   }

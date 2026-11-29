@@ -6,6 +6,7 @@ import {
   GscConnector,
   IndexNowConnector,
   parseServiceAccount,
+  serviceAccountProblem,
   type Fetch,
   type SearchSink,
 } from "@autopilot/connectors";
@@ -113,6 +114,12 @@ export async function searchConnectorsFor(ctx: JobContext): Promise<SiteSearch> 
   const conn = (t: string) =>
     rows?.find((r) => r.type === t && (r.status === "connected" || r.status === "connecting"));
   const sa = parseServiceAccount(process.env.GOOGLE_SERVICE_ACCOUNT_JSON);
+  // A key that is set but unusable must say so, not look like "not connected".
+  const keyProblem =
+    !sa && process.env.GOOGLE_SERVICE_ACCOUNT_JSON
+      ? serviceAccountProblem(process.env.GOOGLE_SERVICE_ACCOUNT_JSON)
+      : null;
+  if (keyProblem) await emitter?.emit("Radar", "error", keyProblem);
   const out: SearchConnector[] = [];
   const missing: string[] = [];
   const host = new URL(site.url).host;

@@ -21,6 +21,8 @@ Where the Autopilot Core build stands. Read this first when resuming. Spec: `AUT
 
 Next step: hosting is live (web on Vercel at https://website-autopilot-lilac.vercel.app, deploying from `main`; worker on Railway; Supabase Auth URLs set). Then, in BLOCKERS.md order: Anthropic key, Resend for login and report emails, then connect the first real website (GitHub App, Vercel token, Google service account, IndexNow key) and run the P3 acceptance on it. P10 (RichKey) is out of scope of this build. All migrations up to `20261128000013` are applied to the remote project.
 
+Google: wired on Vercel and Railway (`GOOGLE_SERVICE_ACCOUNT_JSON`), waiting on Cornelian to add the service account email to Search Console, GA4 and Business Profile (message in `docs/cornelian-google-access.md`). Business Profile API approval is still pending, so Herald drafts for manual posting. Two Google APIs still need enabling in Cloud (see BLOCKERS.md). Key rotation is pending.
+
 Last verified state (commit `b7c9a90`): GitHub Actions CI green on `main` (secret scan; typecheck, lint, unit tests, dashes, slop, contrast, seed; 14 integration files with 59 tests; 5 desktop e2e tests). Locally the same suites pass. The worker Docker image was not rebuilt locally this round (the machine's disk was full); Railway builds it from `apps/worker/Dockerfile`.
 
 ## How to run locally
