@@ -350,7 +350,7 @@ const MARK_SPECS: Record<MarkKind, z.ZodType<Record<string, unknown>>> = {
   gbp: z.object({ account_id: opt, location_id: opt }),
 };
 
-/** "I added it": the client gave our service account access. Radar verifies on its next run. */
+/** "I added it": the client gave our service account access. Radar checks it right away (Search Console, GA4). */
 export async function markAdded(
   org: string,
   siteId: string,
@@ -365,7 +365,28 @@ export async function markAdded(
     status: "connecting",
     meta: Object.fromEntries(Object.entries(parsed.data).filter(([, v]) => v !== undefined)),
   });
-  return res.ok ? { ok: true, message: "Thanks. Radar checks the access on its next run." } : res;
+  if (!res.ok) return res;
+  // Business Profile has no Radar check yet; Search Console and GA4 are verified by Radar's first pull, so
+  // run it now instead of waiting for the daily run (which skips sites with autopilot off).
+  if (kind === "gsc" || kind === "ga4") {
+    const failure = await queue(
+      await supabaseServer(),
+      siteId,
+      "radar",
+      { reason: "verify_connection", kind },
+      `radar-verify-${siteId}-${kind}-${Math.floor(Date.now() / 60_000)}`,
+    );
+    if (failure) return { ok: true, message: `Saved. ${failure} The card updates after the next check.` };
+    return {
+      ok: true,
+      message:
+        "Thanks. Radar is checking the access now. This card turns Connected in about a minute, or tells you what is missing.",
+    };
+  }
+  return {
+    ok: true,
+    message: "Thanks. We will check this access when Google approves our access to Business Profile.",
+  };
 }
 
 export async function saveGithubRepo(org: string, siteId: string, repo: string): Promise<ActionResult> {

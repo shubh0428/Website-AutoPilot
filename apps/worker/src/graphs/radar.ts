@@ -1,8 +1,9 @@
 // Radar (spec sections 6, 12, 14): daily pull from Search Console, Bing and GA4, the Search Rankings score,
 // and triggers T06 (clicks or position drop on a page) and T07 (a page drops out of Google's index).
 import type { Db, SearchConnector } from "@autopilot/core";
-import { GscConnector } from "@autopilot/connectors";
+import { GscConnector, parseServiceAccount } from "@autopilot/connectors";
 import type { JobContext } from "../runtime/context";
+import { recordGoogleCheck } from "../ship/google-status";
 import { searchConnectorsFor } from "../ship/search";
 
 const DAY = 86_400_000;
@@ -78,26 +79,33 @@ export async function radarGraph(ctx: JobContext): Promise<Record<string, unknow
   }
   const date = iso(new Date(Date.now() - GSC_LAG_DAYS * DAY));
   const done: string[] = [];
+  const email =
+    parseServiceAccount(process.env.GOOGLE_SERVICE_ACCOUNT_JSON)?.client_email ?? "our service account";
   for (const c of pulls) {
     await e.status("Radar", "working", `Pulling ${c.kind.toUpperCase()} data for ${date}`);
+    // The first good pull confirms a card the owner set up in onboarding; a failed one says what is missing.
+    const google = c.kind === "gsc" || c.kind === "ga4" ? c.kind : null;
     try {
       await c.pullDaily(site.id, date);
       done.push(c.kind);
-      // The first good pull confirms a connection the owner set up in onboarding.
-      await db
-        .from("connections")
-        .update({ status: "connected" })
-        .eq("site_id", site.id)
-        .eq("type", c.kind)
-        .eq("status", "connecting");
+      if (google) await recordGoogleCheck(db, site.id, google, { ok: true });
+      else
+        await db
+          .from("connections")
+          .update({ status: "connected" })
+          .eq("site_id", site.id)
+          .eq("type", c.kind)
+          .eq("status", "connecting");
     } catch (err) {
       await e.emit("Radar", "error", `${c.kind.toUpperCase()} pull failed: ${(err as Error).message}`);
-      await db
-        .from("connections")
-        .update({ status: "needs_attention" })
-        .eq("site_id", site.id)
-        .eq("type", c.kind)
-        .eq("status", "connecting");
+      if (google) await recordGoogleCheck(db, site.id, google, { ok: false, err, email });
+      else
+        await db
+          .from("connections")
+          .update({ status: "needs_attention" })
+          .eq("site_id", site.id)
+          .eq("type", c.kind)
+          .eq("status", "connecting");
     }
   }
 

@@ -129,7 +129,11 @@ function KeyCard({ item, state, onOpen }: { item: ChecklistItem; state: KeyState
         <ConnectionPill status={state.status} />
       </div>
       <div className="flex flex-col gap-1 pl-8 text-[13px]">
-        {state.detail ? <p className="truncate">{state.detail}</p> : <p className="text-muted">{item.why}</p>}
+        {state.detail ? (
+          <p className={state.status === "needs_attention" ? "text-warn" : "truncate"}>{state.detail}</p>
+        ) : (
+          <p className="text-muted">{item.why}</p>
+        )}
         <p>
           <span className="text-muted">Unlocks: </span>
           {item.unlocks}

@@ -65,6 +65,7 @@ export async function StepKeys({ org, siteId, base, canEdit, ctx, query }: StepP
     const item = CHECKLIST.find((c) => c.key === card.checklist)!;
     let status: ConnStatus = "not_connected";
     let detail: string | undefined;
+    let problem: string | undefined;
     for (const r of conns ?? []) {
       if (!card.types.includes(r.type as string)) continue;
       const s: ConnStatus = r.status === "revoked" ? "needs_attention" : (r.status as ConnStatus);
@@ -81,12 +82,21 @@ export async function StepKeys({ org, siteId, base, canEdit, ctx, query }: StepP
         m.route_pattern,
       ].find((v): v is string => typeof v === "string" && v.length > 0);
       detail = [TYPE_LABEL[r.type as string], named].filter(Boolean).join(": ") || undefined;
+      problem = typeof m.check_error === "string" ? m.check_error : undefined;
     }
     if (card.id === "github" && status === "connected" && !(typeof meta.github?.repo === "string")) {
       status = "needs_attention";
       detail = "Installed: pick the repository";
     }
-    return { id: card.id, title: card.title, need: item.need, unlocks: item.unlocks, status, detail };
+    return {
+      id: card.id,
+      title: card.title,
+      need: item.need,
+      unlocks: item.unlocks,
+      status,
+      detail,
+      problem,
+    };
   });
 
   const stackCms = (stack?.cms as string | null)?.toLowerCase() ?? "";

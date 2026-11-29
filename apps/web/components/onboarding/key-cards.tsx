@@ -26,6 +26,8 @@ export interface KeyCardData {
   unlocks: string;
   status: ConnStatus;
   detail?: string;
+  /** Plain English result of the last access check, when it failed. */
+  problem?: string;
 }
 
 export interface KeyContext {
@@ -98,6 +100,11 @@ export function KeyCards({ cards, ctx }: { cards: KeyCardData[]; ctx: KeyContext
               {c.unlocks}
             </p>
             {c.detail ? <p className="truncate font-mono text-[12px] text-muted">{c.detail}</p> : null}
+            {c.problem && c.status !== "connected" ? (
+              <p role="status" className="text-[13px] text-warn">
+                {c.problem}
+              </p>
+            ) : null}
             <Button
               variant="secondary"
               data-opener={c.id}

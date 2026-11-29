@@ -61,7 +61,12 @@ export default async function ConnectionsPage({
           .map((k) => r.meta?.[k])
           .find((v): v is string => typeof v === "string" && v.length > 0);
         const label = named ?? r.type;
-        best = { status, detail: r.status === "revoked" ? `${label}: access was removed` : label };
+        // The last check's plain English result (Radar writes meta.check_error) beats the label.
+        const problem = typeof r.meta?.check_error === "string" ? r.meta.check_error : null;
+        best = {
+          status,
+          detail: problem ?? (r.status === "revoked" ? `${label}: access was removed` : label),
+        };
       }
     }
     return best;
