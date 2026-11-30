@@ -31,7 +31,13 @@ import {
   parseTranslation,
   polyglotHreflang,
 } from "./polyglot";
-import { inlineScriptContent, jsStringValue, rendererPrerender } from "./renderer";
+import {
+  addPrerenderPlugin,
+  inlineScriptContent,
+  jsStringValue,
+  prerenderRoutes,
+  rendererPrerender,
+} from "./renderer";
 
 const SITE = "https://studionord.example/";
 const shell = (main: string, extra = "") =>
@@ -275,6 +281,54 @@ describe("Renderer (R001)", () => {
     await expect(rendererPrerender(input({ "app/layout.tsx": "" }, {}, "R001"))).rejects.toThrow(
       "SSR or prerender needs the coding agent",
     );
+  });
+});
+
+describe("Client rendered apps (Vite)", () => {
+  const VITE = {
+    "vite.config.ts": `import { defineConfig } from "vite";\nimport react from "@vitejs/plugin-react";\n\nexport default defineConfig({\n  plugins: [react()],\n});\n`,
+    "package.json": JSON.stringify({ name: "site", devDependencies: { vite: "5.4.0" } }, null, 2),
+    "index.html": `<!doctype html><html lang="en"><head><title>Home</title></head><body><div id="root"></div></body></html>`,
+    "src/main.tsx": "",
+    "vercel.json": '{ "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }] }',
+  };
+  const spa = (patch: Partial<FixInput> = {}, ruleId = "R001") => input(VITE, patch, ruleId);
+
+  it("proposes prerendering for every page the crawl found, and never auto merges", async () => {
+    const pages = [
+      { url: `${SITE}`, status: 200, title: null, h1: null, description: null, private: false },
+      { url: `${SITE}about`, status: 200, title: null, h1: null, description: null, private: false },
+      { url: `${SITE}admin`, status: 200, title: null, h1: null, description: null, private: true },
+      { url: `${SITE}gone`, status: 404, title: null, h1: null, description: null, private: false },
+    ];
+    expect(prerenderRoutes(pages)).toEqual(["/", "/about"]);
+
+    const d = (await rendererPrerender(spa({ pages })))!;
+    expect(d.agent).toBe("Renderer");
+    // Red: a build change always waits for a person, whatever the approval mode.
+    expect(d.tier).toBe("red");
+    expect(d.files.map((f) => f.path).sort()).toEqual(["package.json", "vite.config.ts"]);
+    const config = d.files.find((f) => f.path === "vite.config.ts")!.content!;
+    expect(config).toContain('import prerender from "@prerenderer/rollup-plugin"');
+    expect(config).toContain('"/about",');
+    expect(config).toContain("react()");
+    const pkg = JSON.parse(d.files.find((f) => f.path === "package.json")!.content!);
+    expect(pkg.devDependencies["@prerenderer/rollup-plugin"]).toBe("0.3.12");
+    expect(pkg.devDependencies.vite).toBe("5.4.0");
+    expect(hasDashes(`${d.titlePlain} ${d.whyPlain}`)).toBe(false);
+  });
+
+  it("does not propose prerendering twice", () => {
+    const already = `import prerender from "@prerenderer/rollup-plugin";\nexport default { plugins: [prerender({})] };\n`;
+    expect(addPrerenderPlugin(already, ["/"])).toBeNull();
+    expect(addPrerenderPlugin("export default {};", ["/"])).toBeNull();
+  });
+
+  it("refuses the static site fixes that cannot work on a client rendered app", async () => {
+    // A 404.html file is never served: every address is rewritten to index.html.
+    await expect(FIXERS.R002!(spa({}, "R002"))).rejects.toThrow(NeedsCodingAgentError);
+    // One index.html cannot give each page its own title and description.
+    await expect(FIXERS.R011!(spa({}, "R011"))).rejects.toThrow(NeedsCodingAgentError);
   });
 });
 

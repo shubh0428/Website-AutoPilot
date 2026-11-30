@@ -1,19 +1,27 @@
 // Where things live in a client repo, and small, careful source edits for static HTML and Next.js.
 
-export type ProjectKind = "static" | "next-app" | "next-pages" | "astro" | "unknown";
+/**
+ * "spa" is a client rendered app (Vite or Create React App): one index.html plus a bundle that draws every
+ * page in the browser. It looks like a static site in the file list, but a file per page edit cannot work
+ * there: bots see the same near empty shell on every address.
+ */
+export type ProjectKind = "static" | "spa" | "next-app" | "next-pages" | "astro" | "unknown";
 
 export function projectKind(files: string[]): ProjectKind {
   const has = (re: RegExp) => files.some((f) => re.test(f));
   if (has(/^(src\/)?app\/layout\.(tsx|jsx|ts|js)$/)) return "next-app";
   if (has(/^(src\/)?pages\/_app\.(tsx|jsx|ts|js)$/)) return "next-pages";
   if (has(/^astro\.config\.(mjs|ts|js)$/)) return "astro";
+  if (has(/^vite\.config\.(ts|js|mjs|cts|mts)$/)) return "spa";
+  // Create React App: public/index.html plus a src entry, with react-scripts in package.json.
+  if (has(/^public\/index\.html$/) && has(/^src\/index\.(tsx|jsx|ts|js)$/)) return "spa";
   if (has(/^(public\/)?index\.html$/)) return "static";
   return "unknown";
 }
 
 /** Folder whose files are served at the site root (robots.txt, sitemap.xml, llms.txt). */
 export function publicDir(kind: ProjectKind, files: string[]): string {
-  if (kind === "next-app" || kind === "next-pages" || kind === "astro") return "public/";
+  if (kind === "next-app" || kind === "next-pages" || kind === "astro" || kind === "spa") return "public/";
   if (files.includes("index.html")) return "";
   if (files.includes("public/index.html")) return "public/";
   return "public/";
