@@ -64,3 +64,14 @@ Google service account `autopilot-radar@project-2f898c8c-6d09-4c7e-b59.iam.gserv
 | Enable My Business API (v4)       | Needed for review reads. https://console.developers.google.com/apis/api/mybusiness.googleapis.com/overview?project=395640337943                                                                                                                                   |
 | Business Profile API approval     | The Account Management and Business Information APIs are enabled but their quota is 0 until Google approves access (request form: https://support.google.com/business/contact/api_default). Until then Herald drafts review replies and posts for manual posting. |
 | Key rotation                      | The key was shared in a working session, so rotate it before real client data flows: create a new key for the service account in Google Cloud, set it on Vercel and Railway, then delete the old key.                                                             |
+
+### Status: Vercel preview protection (needed per client project)
+
+When a client's Vercel project has Deployment Protection switched on, preview deployments ask for a Vercel login and the Judge cannot test a change. Two ways out, either is fine per project:
+
+| Option                         | What to do                                                                                                                                                                                                                                  |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Allow previews                 | In the client's Vercel project: Settings, Deployment Protection, Vercel Authentication, set it to Only Production.                                                                                                                          |
+| Keep protection, give us a key | In the same screen, create a **Protection Bypass for Automation** secret, then set `VERCEL_AUTOMATION_BYPASS_SECRET` on the Railway worker. The worker sends it only to `*.vercel.app` preview addresses, never to the client's own domain. |
+
+One secret covers every project that shares it. There is no per site setting today: when two client projects need different secrets, each needs its own worker, or the secret has to move into the site's Vercel connection, which is a small change.

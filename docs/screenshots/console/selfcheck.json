@@ -1,0 +1,15 @@
+{
+  "phase": "console",
+  "base": "http://localhost:3500",
+  "routes": [
+    "/studio-nord/sites/410ccf2c-4bf3-4401-88df-72e2b86489c1/agents"
+  ],
+  "at": "2026-11-30T00:22:53.205Z",
+  "screenshots": [
+    "docs/screenshots/console/site-agents-390.png",
+    "docs/screenshots/console/site-agents-768.png",
+    "docs/screenshots/console/site-agents-1440.png"
+  ],
+  "problems": [],
+  "warnings": []
+}
