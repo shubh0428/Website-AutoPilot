@@ -21,6 +21,8 @@ export interface VercelApi {
   /** Instant rollback: point production at an earlier deployment. */
   rollback(projectId: string, deploymentId: string): Promise<void>;
   productionUrl(projectId: string): Promise<string>;
+  /** The line that explains a failed build, in the words the build printed. */
+  buildError?(deploymentId: string): Promise<string | null>;
 }
 
 interface DeploymentJson {
@@ -44,6 +46,27 @@ const toDeployment = (d: DeploymentJson): Deployment => ({
   branch: d.meta?.githubCommitRef,
   createdAt: d.created ?? d.createdAt ?? 0,
 });
+
+/**
+ * The line of a build log that explains a failure. Build logs end with noise (exit codes, log file
+ * paths), so the most specific real cause is picked: a module or dependency problem first, then any
+ * error line, and the generic "Command ... exited with 1" only when nothing better was printed.
+ */
+export function pickBuildError(lines: string[]): string | null {
+  const clean = lines
+    // Build logs carry terminal colour codes; strip them without a control character in the pattern.
+    .map((l) => l.replace(new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "g"), "").trim())
+    .filter((l) => l.length > 0 && l.length < 400);
+  const spawn = /^Error: \[BUILD_UTILS_SPAWN_\d+\]|exited with \d+$/;
+  const noise = /^npm error (A complete log|For a full report|$)|_logs\/|^npm error\s*$/;
+  const errorish = (l: string) =>
+    /(^|\s)(error|failed|cannot find|not found|unable to)/i.test(l) && !noise.test(l);
+  const best =
+    clean.find((l) => /cannot find module|module not found|cannot resolve|peer dep|ERESOLVE/i.test(l)) ??
+    clean.filter((l) => errorish(l) && !spawn.test(l)).pop() ??
+    clean.filter(errorish).pop();
+  return best ? best.slice(0, 200) : null;
+}
 
 export class VercelRest implements VercelApi {
   constructor(
@@ -89,6 +112,15 @@ export class VercelRest implements VercelApi {
     const domain = j.targets?.production?.alias?.[0] ?? j.alias?.[0]?.domain ?? j.targets?.production?.url;
     if (!domain) throw new Error("Vercel project has no production domain");
     return domain.startsWith("http") ? domain : `https://${domain}`;
+  }
+
+  /** The most useful line of a failed build log, so the owner reads the cause instead of "it failed". */
+  async buildError(deploymentId: string) {
+    const events = await this.call<{ text?: string; payload?: { text?: string } }[]>(
+      "GET",
+      `/v3/deployments/${deploymentId}/events?limit=400`,
+    ).catch(() => null);
+    return pickBuildError(Array.isArray(events) ? events.map((e) => e.payload?.text ?? e.text ?? "") : []);
   }
 }
 

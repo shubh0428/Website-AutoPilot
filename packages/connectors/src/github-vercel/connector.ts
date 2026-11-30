@@ -140,8 +140,15 @@ export class GitHubVercelConnector implements SiteConnector {
       base,
     });
     const preview = await this.findDeployment({ sha: headSha, target: "preview" });
-    if (preview.state !== "READY")
-      throw new Error(`The preview build failed (${preview.state}). See the pull request checks.`);
+    if (preview.state !== "READY") {
+      // Say what the build printed, so the owner reads the cause instead of "it failed".
+      const cause = await this.cfg.vercel.buildError?.(preview.id).catch(() => null);
+      throw new Error(
+        cause
+          ? `The preview build failed: ${cause}`
+          : `The preview build failed (${preview.state}). See the pull request checks.`,
+      );
+    }
     await github.updatePullRequestBody(repo, pr.number, renderPrBody({ ...vars, preview_url: preview.url }));
     return { draftRef: String(pr.number), previewUrl: preview.url };
   }

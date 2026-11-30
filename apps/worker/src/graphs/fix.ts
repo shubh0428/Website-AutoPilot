@@ -274,6 +274,13 @@ export async function fixGraph(ctx: JobContext): Promise<Record<string, unknown>
           target: `${platform!.repo.owner}/${platform!.repo.repo}`,
           message: "Opened a pull request with a preview of the change, ready to test",
           failMessage: "Could not get a working preview of the change",
+          // The connector already turned the build log into one plain line; show it instead of nothing.
+          onError: (err) => ({
+            failMessage: (err as Error).message.startsWith("The preview build failed")
+              ? (err as Error).message
+              : "Could not get a working preview of the change",
+            detail: (err as Error).message.slice(0, 200),
+          }),
         },
         () => platform!.connector.applyChange(req),
       );
