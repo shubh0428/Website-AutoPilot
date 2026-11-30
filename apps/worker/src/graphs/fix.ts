@@ -85,8 +85,22 @@ export async function fixGraph(ctx: JobContext): Promise<Record<string, unknown>
             "Polyglot",
           ].includes(o),
         ) ?? "Gatekeeper";
+      // A failed attempt reopens its problem, so without this the next run picks the same problem again
+      // and opens another pull request for it. After two failures the problem waits for a person.
+      const { data: recentFailures } = await db
+        .from("fixes")
+        .select("issue_id")
+        .eq("site_id", site.id)
+        .eq("status", "failed")
+        .gt("created_at", new Date(Date.now() - 24 * 3600_000).toISOString());
+      const failureCount = new Map<string, number>();
+      for (const f of recentFailures ?? [])
+        if (f.issue_id) failureCount.set(f.issue_id, (failureCount.get(f.issue_id) ?? 0) + 1);
       const candidates = ((data ?? []) as IssueRow[]).filter(
-        (i) => FIXERS[i.rule_id] && shouldPropose(fixAgent(i.rule_id), "code", history),
+        (i) =>
+          FIXERS[i.rule_id] &&
+          shouldPropose(fixAgent(i.rule_id), "code", history) &&
+          (failureCount.get(i.id) ?? 0) < 2,
       );
       const ranked = candidates
         .map((i) => ({
