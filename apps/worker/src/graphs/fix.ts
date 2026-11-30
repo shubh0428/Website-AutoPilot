@@ -96,11 +96,27 @@ export async function fixGraph(ctx: JobContext): Promise<Record<string, unknown>
       const failureCount = new Map<string, number>();
       for (const f of recentFailures ?? [])
         if (f.issue_id) failureCount.set(f.issue_id, (failureCount.get(f.issue_id) ?? 0) + 1);
+      // Rules the coding agent has to handle are skipped for a day, so a run picks work it can finish
+      // instead of stopping on the same problem every time.
+      const { data: blockedEvents } = await db
+        .from("agent_events")
+        .select("payload")
+        .eq("site_id", site.id)
+        .eq("kind", "status")
+        .gt("created_at", new Date(Date.now() - 24 * 3600_000).toISOString())
+        .limit(500);
+      const blockedRules = new Set(
+        (blockedEvents ?? [])
+          .map((b) => b.payload as { needs_coding_agent?: boolean; rule_id?: string } | null)
+          .filter((p) => p?.needs_coding_agent && p.rule_id)
+          .map((p) => p!.rule_id!),
+      );
       const candidates = ((data ?? []) as IssueRow[]).filter(
         (i) =>
           FIXERS[i.rule_id] &&
           shouldPropose(fixAgent(i.rule_id), "code", history) &&
-          (failureCount.get(i.id) ?? 0) < 2,
+          (failureCount.get(i.id) ?? 0) < 2 &&
+          !blockedRules.has(i.rule_id),
       );
       const ranked = candidates
         .map((i) => ({
@@ -215,7 +231,9 @@ export async function fixGraph(ctx: JobContext): Promise<Record<string, unknown>
       } catch (err) {
         if (err instanceof NeedsCodingAgentError) {
           await e.status(owner, "blocked", `This fix needs the coding agent: ${err.message}`, {
+            // The rule is recorded so the next run picks a different problem instead of this one again.
             blockedBy: "anthropic",
+            payload: { needs_coding_agent: true, rule_id: issue.rule_id, issue_id: issue.id },
           });
           return { outcome: "needs_coding_agent" };
         }
