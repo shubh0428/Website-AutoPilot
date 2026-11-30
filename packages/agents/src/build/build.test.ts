@@ -318,6 +318,18 @@ describe("Client rendered apps (Vite)", () => {
     expect(hasDashes(`${d.titlePlain} ${d.whyPlain}`)).toBe(false);
   });
 
+  it("proposes nothing when the build already prerenders, instead of adding a second renderer", async () => {
+    const already = {
+      ...VITE,
+      "package.json": JSON.stringify({
+        name: "site",
+        scripts: { build: "vite-react-ssg build" },
+        devDependencies: { vite: "5.4.0", "vite-react-ssg": "0.9.2" },
+      }),
+    };
+    await expect(rendererPrerender(input(already, {}, "R001"))).resolves.toBeNull();
+  });
+
   it("does not propose prerendering twice", () => {
     const already = `import prerender from "@prerenderer/rollup-plugin";\nexport default { plugins: [prerender({})] };\n`;
     expect(addPrerenderPlugin(already, ["/"])).toBeNull();

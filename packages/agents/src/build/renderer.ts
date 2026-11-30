@@ -134,7 +134,7 @@ export function addPrerenderDeps(packageJson: string): string {
  * and every page shares one title. Prerendering runs the app once per address at build time and saves the
  * finished HTML, which fixes the empty page and the shared titles together.
  */
-async function viteSpaPrerender(i: FixInput, files: string[]): Promise<FixDraft> {
+async function viteSpaPrerender(i: FixInput, files: string[]): Promise<FixDraft | null> {
   const configPath = files.find((f) => /^vite\.config\.(ts|js|mjs|cts|mts)$/.test(f));
   if (!configPath)
     throw new NeedsCodingAgentError("Prerendering needs the coding agent: no vite config found");
@@ -142,6 +142,9 @@ async function viteSpaPrerender(i: FixInput, files: string[]): Promise<FixDraft>
   const packageJson = await i.repo.read("package.json");
   if (!config || !packageJson)
     throw new NeedsCodingAgentError("Prerendering needs the coding agent: the build files could not be read");
+  // Some builds already render every page (vite-react-ssg, vite-ssg, a prerender plugin, react-snap).
+  // A second renderer on top of the first would fight it and break the build, so there is nothing to do.
+  if (/vite-(react-)?ssg|@prerenderer\/|vite-plugin-prerender|react-snap/.test(packageJson)) return null;
   const routes = prerenderRoutes(i.pages);
   const nextConfig = addPrerenderPlugin(config, routes);
   if (!nextConfig)
