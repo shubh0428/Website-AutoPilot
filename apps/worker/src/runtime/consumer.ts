@@ -204,6 +204,8 @@ export async function processRecord(
   } finally {
     if (killTimer) clearInterval(killTimer);
     if (needsLock) await client.rpc("release_site_lock", { _site: msg.site_id, _holder: holder });
+    // Whatever happened, no card may be left saying "working" for a run that has stopped.
+    await releaseAgents(client, msg.site_id, runId).catch(() => undefined);
   }
 }
 
@@ -229,4 +231,33 @@ async function settleConductor(
   ]);
   if (card?.state !== "queued" || (count ?? 0) > 0) return;
   await emitter.status("Conductor", "idle", "All queued work is finished").catch(() => undefined);
+}
+
+/**
+ * Puts every card this run was holding back to idle. Without this a crashed job leaves agents saying
+ * "working" forever and the pipeline strip counting work that stopped. Blocked and error cards are left
+ * alone: they carry a reason the owner still needs to read.
+ */
+const ACTIVE_STATES = ["queued", "thinking", "working", "waiting_approval"];
+
+async function releaseAgents(db: Db, siteId: string | null, runId: string | null): Promise<void> {
+  if (!runId || !siteId) return;
+  const { data: held } = await db
+    .from("agent_status")
+    .select("agent")
+    .eq("site_id", siteId)
+    .eq("run_id", runId)
+    .in("state", ACTIVE_STATES);
+  if (!held?.length) return;
+  await db
+    .from("agent_status")
+    .update({
+      state: "idle",
+      current_task_plain: "Stopped when the job ended",
+      progress: null,
+      last_event_at: new Date().toISOString(),
+    })
+    .eq("site_id", siteId)
+    .eq("run_id", runId)
+    .in("state", ACTIVE_STATES);
 }

@@ -449,6 +449,9 @@ export async function fixGraph(ctx: JobContext): Promise<Record<string, unknown>
     .addEdge("gate", END)
     .compile();
 
+  // A fix row and its issue must never be left mid flight: a crash here would otherwise leave the change
+  // stuck on "drafting" and the problem stuck on "being fixed", where nothing picks either of them up again.
+
   try {
     return await withToolLog(tools, async () => {
       const out = await graph.invoke(
@@ -465,6 +468,20 @@ export async function fixGraph(ctx: JobContext): Promise<Record<string, unknown>
       );
       return { outcome: out.outcome, fix_id: out.fixId, issue_id: out.issue?.id ?? null };
     });
+  } catch (err) {
+    const { data: stuck } = await db
+      .from("fixes")
+      .select("id, issue_id")
+      .eq("site_id", site.id)
+      .in("status", ["drafting", "testing"])
+      .order("created_at", { ascending: false })
+      .limit(1);
+    const row = stuck?.[0];
+    if (row) {
+      await db.from("fixes").update({ status: "failed" }).eq("id", row.id);
+      if (row.issue_id) await db.from("issues").update({ status: "open" }).eq("id", row.issue_id);
+    }
+    throw err;
   } finally {
     await renderer.close();
   }
