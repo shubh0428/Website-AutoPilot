@@ -1,4 +1,6 @@
 import { supabaseServer } from "@/lib/supabase/server";
+import { LiveConsole } from "@/components/console/live-console";
+import type { AgentEventRow } from "@/lib/rows";
 import { cn } from "@/components/ui/cn";
 import { FIRST_FIX_RULES } from "@/app/(app)/onboarding/_lib/steps";
 import { ActionButton } from "../action-button";
@@ -22,7 +24,7 @@ interface Row {
 
 export async function StepFixes({ org, siteId, base, canEdit, ctx }: StepProps) {
   const sb = await supabaseServer();
-  const [{ data: issues }, { data: overrides }, { data: runs }] = await Promise.all([
+  const [{ data: issues }, { data: overrides }, { data: runs }, { data: events }] = await Promise.all([
     sb
       .from("issues")
       .select("id, rule_id, title_plain, owner_agent, page_url, severity, rules(name, default_tier)")
@@ -36,6 +38,13 @@ export async function StepFixes({ org, siteId, base, canEdit, ctx }: StepProps) 
       .eq("site_id", siteId)
       .eq("job_type", "fix")
       .like("idempotency_key", "onboarding-fix-%"),
+    // The live console starts from the last 60 steps, then keeps up over Realtime.
+    sb
+      .from("agent_events")
+      .select("*")
+      .eq("site_id", siteId)
+      .order("created_at", { ascending: false })
+      .limit(60),
   ]);
   const ov = new Map((overrides ?? []).map((o) => [o.rule_id as string, o]));
   const rows: Row[] = [];
@@ -127,6 +136,14 @@ export async function StepFixes({ org, siteId, base, canEdit, ctx }: StepProps) 
           </p>
         )}
       </section>
+
+      <LiveConsole
+        siteId={siteId}
+        initialEvents={(events ?? []) as AgentEventRow[]}
+        title="What the agents are doing"
+        className="max-w-[760px]"
+        logClassName="max-h-[320px]"
+      />
 
       <section
         aria-labelledby="mode-h"

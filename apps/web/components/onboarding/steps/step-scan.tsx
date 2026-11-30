@@ -1,5 +1,6 @@
 import { SCORES, type AgentName, type AgentState } from "@autopilot/core";
 import { supabaseServer } from "@/lib/supabase/server";
+import type { AgentEventRow } from "@/lib/rows";
 import { ProofTag } from "@/components/scan/proof-tag";
 import { formatScore } from "@/components/home/score-format";
 import { ActionButton } from "../action-button";
@@ -28,34 +29,42 @@ export function StepUrl({ ctx, org, siteId, canEdit }: StepProps) {
 
 export async function StepScan({ org, siteId, base, canEdit }: StepProps) {
   const sb = await supabaseServer();
-  const [{ data: run }, { data: statuses }, { data: score }, { data: issues }] = await Promise.all([
-    sb
-      .from("agent_runs")
-      .select("id, status, error_plain")
-      .eq("site_id", siteId)
-      .eq("job_type", "full_scan")
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle(),
-    sb
-      .from("agent_status")
-      .select("agent, state, current_task_plain, progress")
-      .eq("site_id", siteId)
-      .in("agent", SCAN_AGENTS),
-    sb
-      .from("scores_daily")
-      .select("date, bot_readability, site_health")
-      .eq("site_id", siteId)
-      .order("date", { ascending: false })
-      .limit(1)
-      .maybeSingle(),
-    sb
-      .from("issues")
-      .select("severity")
-      .eq("site_id", siteId)
-      .in("status", ["open", "regressed"])
-      .limit(2000),
-  ]);
+  const [{ data: run }, { data: statuses }, { data: score }, { data: issues }, { data: events }] =
+    await Promise.all([
+      sb
+        .from("agent_runs")
+        .select("id, status, error_plain")
+        .eq("site_id", siteId)
+        .eq("job_type", "full_scan")
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+      sb
+        .from("agent_status")
+        .select("agent, state, current_task_plain, progress")
+        .eq("site_id", siteId)
+        .in("agent", SCAN_AGENTS),
+      sb
+        .from("scores_daily")
+        .select("date, bot_readability, site_health")
+        .eq("site_id", siteId)
+        .order("date", { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+      sb
+        .from("issues")
+        .select("severity")
+        .eq("site_id", siteId)
+        .in("status", ["open", "regressed"])
+        .limit(2000),
+      // The live console starts from the last 60 steps, then keeps up over Realtime.
+      sb
+        .from("agent_events")
+        .select("*")
+        .eq("site_id", siteId)
+        .order("created_at", { ascending: false })
+        .limit(60),
+    ]);
 
   const agents: ScanAgent[] = SCAN_AGENTS.map((agent) => {
     const s = (statuses ?? []).find((r) => r.agent === agent);
@@ -80,6 +89,7 @@ export async function StepScan({ org, siteId, base, canEdit }: StepProps) {
         runId={(run?.id as string | undefined) ?? null}
         runStatus={status}
         agents={agents}
+        initialEvents={(events ?? []) as AgentEventRow[]}
       />
 
       {!run ? (

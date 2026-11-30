@@ -305,3 +305,33 @@ html.lenis body {
 [data-fx-tour] [data-tour-scroller] {
   overflow: visible;
 }
+
+/* Live console (components/console): the narrator swaps its line, new log rows arrive at the bottom.
+   Both are short entrances; the reduced motion rule above shortens them to nothing. */
+@keyframes console-swap {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.console-swap {
+  animation: console-swap 220ms var(--ease-out) both;
+}
+
+@keyframes console-row-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.console-row-in {
+  animation: console-row-in 200ms var(--ease-out) both;
+}

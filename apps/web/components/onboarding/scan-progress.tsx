@@ -1,11 +1,15 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { RealtimeChannel, SupabaseClient } from "@supabase/supabase-js";
 import { AGENT_BY_NAME, LAYER_BY_ID, type AgentName, type AgentState } from "@autopilot/core";
 import { AgentGlyph } from "@/components/agent-glyph";
+import { LiveConsole } from "@/components/console/live-console";
+import { mergeEvents } from "@/components/console/model";
+import type { NarratorStatus } from "@/components/console/narrate";
 import { StatePill, type DisplayState } from "@/components/state-pill";
 import { cn } from "@/components/ui/cn";
+import type { AgentEventRow } from "@/lib/rows";
 
 export interface ScanAgent {
   agent: AgentName;
@@ -16,25 +20,33 @@ export interface ScanAgent {
 
 const TERMINAL: Record<string, true> = { succeeded: true, failed: true, cancelled: true };
 const POLL_MS = 3000;
+const FLUSH_MS = 250;
+const MAX_EVENTS = 120;
 
 /**
- * Compact Agent Floor for the scan step: Scout, Lens and Doctor live from agent_status over Realtime. The run
- * status is polled (agent_runs is not on Realtime); when it finishes the page reloads its scores.
+ * Compact Agent Floor for the scan step: Scout, Lens and Doctor live from agent_status over Realtime, plus
+ * the live console on the same channel so the step keeps one subscription. The run status is polled
+ * (agent_runs is not on Realtime); when it finishes the page reloads its scores.
  */
 export function ScanProgress({
   siteId,
   runId,
   runStatus,
   agents: initial,
+  initialEvents,
 }: {
   siteId: string;
   runId: string | null;
   runStatus: string | null;
   agents: ScanAgent[];
+  /** Last events for this site from the server, newest first. */
+  initialEvents: AgentEventRow[];
 }) {
   const router = useRouter();
   const [agents, setAgents] = useState(initial);
+  const [events, setEvents] = useState(initialEvents);
   const [live, setLive] = useState<"connecting" | "live" | "offline">("connecting");
+  const buffer = useRef<AgentEventRow[]>([]);
   const finished = runStatus !== null && TERMINAL[runStatus] === true;
 
   useEffect(() => {
@@ -74,11 +86,27 @@ export function ScanProgress({
             );
           },
         )
-        .subscribe((s) =>
+        .on(
+          "postgres_changes",
+          { event: "INSERT", schema: "public", table: "agent_events", filter: `site_id=eq.${siteId}` },
+          (p) => buffer.current.push(p.new as AgentEventRow),
+        )
+        .subscribe((s) => {
           setLive(
             s === "SUBSCRIBED" ? "live" : s === "CLOSED" || s === "CHANNEL_ERROR" ? "offline" : "connecting",
-          ),
-        );
+          );
+          // The server starts streaming shortly after SUBSCRIBED: refetch so the gap is not lost.
+          if (s !== "SUBSCRIBED") return;
+          void (async () => {
+            const { data } = await sb
+              .from("agent_events")
+              .select("*")
+              .eq("site_id", siteId)
+              .order("created_at", { ascending: false })
+              .limit(MAX_EVENTS);
+            if (data) buffer.current.push(...(data as AgentEventRow[]));
+          })();
+        });
       if (!runId) return;
       poll = setInterval(async () => {
         const { data } = await sb.from("agent_runs").select("status").eq("id", runId).maybeSingle();
@@ -88,12 +116,24 @@ export function ScanProgress({
         }
       }, POLL_MS);
     })();
+    const flush = setInterval(() => {
+      if (!buffer.current.length) return;
+      const batch = buffer.current;
+      buffer.current = [];
+      setEvents((prev) => mergeEvents(prev, batch, MAX_EVENTS));
+    }, FLUSH_MS);
     return () => {
       cancelled = true;
       clearInterval(poll);
+      clearInterval(flush);
       if (channel && client) void client.removeChannel(channel);
     };
   }, [finished, runId, siteId, router]);
+
+  const narratorStatuses = useMemo<NarratorStatus[]>(
+    () => agents.map((a) => ({ agent: a.agent, state: a.state, task: a.task })),
+    [agents],
+  );
 
   return (
     <section aria-labelledby="scan-agents-h" className="flex flex-col gap-3">
@@ -158,9 +198,15 @@ export function ScanProgress({
           );
         })}
       </ul>
-      <p aria-live="polite" className="sr-only">
-        {agents.map((a) => `${a.agent}: ${a.task ?? a.state}`).join(". ")}
-      </p>
+      <LiveConsole
+        siteId={siteId}
+        initialEvents={initialEvents}
+        events={finished ? undefined : events}
+        live={finished ? undefined : live}
+        statuses={finished ? undefined : narratorStatuses}
+        title="What the agents are doing"
+        logClassName="max-h-[320px]"
+      />
     </section>
   );
 }

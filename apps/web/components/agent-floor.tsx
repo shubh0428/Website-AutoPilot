@@ -10,6 +10,7 @@ import { toMs } from "@/lib/format";
 import type { AgentEventRow, AgentStatusRow } from "@/lib/rows";
 import { AgentCard } from "./agent-card";
 import { ActivityStream } from "./activity-stream";
+import type { NarratorStatus } from "./console/narrate";
 import { PipelineStrip } from "./pipeline-strip";
 import type { DisplayState } from "./state-pill";
 import { Button } from "./ui/button";
@@ -307,6 +308,20 @@ export function AgentFloor(props: AgentFloorProps) {
       />
     );
   };
+  // The console shares this page's single Realtime subscription: the floor owns the channel.
+  const narratorStatuses = useMemo<NarratorStatus[]>(
+    () =>
+      AGENTS.map((a) => statuses[a.name])
+        .filter((s): s is AgentStatusRow => !!s)
+        .map((s) => ({
+          agent: s.agent,
+          state: s.state,
+          task: s.current_task_plain,
+          blockedBy: s.blocked_by,
+          at: s.last_event_at,
+        })),
+    [statuses],
+  );
 
   return (
     <div className="flex min-h-0 gap-6">
@@ -343,10 +358,10 @@ export function AgentFloor(props: AgentFloorProps) {
               variant="ghost"
               className="xl:hidden"
               onClick={() => setStreamOpen(true)}
-              aria-label="Open activity stream"
+              aria-label="Open the live console"
             >
               <Activity aria-hidden className="size-4" />
-              Activity
+              Live console
             </Button>
             {canRun ? (
               <Button variant="primary" onClick={runTest} loading={pending} disabled={killSwitch}>
@@ -399,7 +414,10 @@ export function AgentFloor(props: AgentFloorProps) {
       </div>
 
       <ActivityStream
+        siteId={siteId}
         events={events}
+        live={killSwitch ? "offline" : live}
+        statuses={narratorStatuses}
         open={streamOpen}
         onClose={() => setStreamOpen(false)}
         onSelectAgent={setSelected}
