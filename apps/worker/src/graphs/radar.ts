@@ -3,6 +3,7 @@
 import type { Db, SearchConnector } from "@autopilot/core";
 import { GscConnector, parseServiceAccount } from "@autopilot/connectors";
 import type { JobContext } from "../runtime/context";
+import { ToolLog, withToolLog } from "../runtime/tool-log";
 import { recordGoogleCheck } from "../ship/google-status";
 import { searchConnectorsFor } from "../ship/search";
 
@@ -68,6 +69,12 @@ async function recordEvent(
 }
 
 export async function radarGraph(ctx: JobContext): Promise<Record<string, unknown>> {
+  const e = ctx.emitter;
+  if (!ctx.site || !e) throw new Error("radar needs a site");
+  return withToolLog(new ToolLog(e, "Radar"), () => radarSteps(ctx));
+}
+
+async function radarSteps(ctx: JobContext): Promise<Record<string, unknown>> {
   const { db, site, emitter: e } = ctx;
   if (!site || !e) throw new Error("radar needs a site");
   const { connectors, missing, bingStats } = await searchConnectorsFor(ctx);

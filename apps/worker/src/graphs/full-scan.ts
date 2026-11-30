@@ -8,6 +8,7 @@ import { ALL_RULES_IMPL, fingerprint, ruleById, runRules } from "@autopilot/rule
 import type { JobContext } from "../runtime/context";
 import type { Emitter } from "../runtime/emitter";
 import { AbortError } from "../runtime/sleep";
+import { ToolLog } from "../runtime/tool-log";
 import { lens, lensBots, Renderer, urlHash, type LensResult } from "../sense/lens";
 import { scout, type ScoutResult } from "../sense/scout";
 import { botReadabilityScore, mapLimit, scanIssues, stackOf } from "./scan-common";
@@ -75,6 +76,7 @@ export async function fullScanGraph(ctx: JobContext): Promise<Record<string, unk
   const startedAt = Date.now();
   const renderer = new Renderer();
   const bots = lensBots("full");
+  const tools = new ToolLog(e, "Scout");
   let current: AgentName = "Conductor";
 
   const { data: crawlRow, error: crawlErr } = await db
@@ -307,6 +309,7 @@ export async function fullScanGraph(ctx: JobContext): Promise<Record<string, unk
         maxPages,
         maxExternalLinkChecks: 30,
         signal,
+        toolLog: tools,
         onProgress: (done, total, url) =>
           e.emit(
             "Scout",
@@ -333,6 +336,7 @@ export async function fullScanGraph(ctx: JobContext): Promise<Record<string, unk
         bots,
         renderer,
         signal,
+        toolLog: tools,
         screenshot: async (url, jpeg) =>
           ctx.storage.put("screenshots", `${site.id}/${crawlId}/${urlHash(url)}.jpg`, jpeg, "image/jpeg"),
         onProgress: (done, total) =>
@@ -485,6 +489,7 @@ export async function fullScanGraph(ctx: JobContext): Promise<Record<string, unk
         .catch(() => undefined);
     throw err;
   } finally {
+    await tools.flush();
     await renderer.close();
   }
 }

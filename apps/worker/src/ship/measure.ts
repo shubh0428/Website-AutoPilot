@@ -7,6 +7,12 @@ import type { CrawlPage } from "@autopilot/core";
 import { BOT_BY_KEY } from "@autopilot/core";
 import { extractPage } from "@autopilot/rules";
 import { politeFetch } from "../sense/http";
+import {
+  looksProtected,
+  previewHeaders,
+  ProtectedPreviewError,
+  PROTECTED_PREVIEW_MESSAGE,
+} from "./preview-access";
 import { Renderer } from "../sense/lens";
 
 export interface Measured {
@@ -15,7 +21,12 @@ export interface Measured {
 }
 
 export async function measurePage(renderer: Renderer, url: string, signal: AbortSignal): Promise<Measured> {
-  const raw = await politeFetch(url, { ua: BOT_BY_KEY.googlebot.userAgent, signal });
+  const raw = await politeFetch(url, {
+    ua: BOT_BY_KEY.googlebot.userAgent,
+    signal,
+    headers: previewHeaders(url),
+  });
+  if (looksProtected(raw.status, raw.headers)) throw new ProtectedPreviewError(PROTECTED_PREVIEW_MESSAGE);
   const rawCap = extractPage({
     html: raw.body,
     url,
@@ -27,7 +38,9 @@ export async function measurePage(renderer: Renderer, url: string, signal: Abort
   });
   let rendered: CrawlPage["rendered"];
   try {
-    rendered = (await renderer.render(url, { signal, origin: new URL(url).origin })).capture;
+    rendered = (
+      await renderer.render(url, { signal, origin: new URL(url).origin, headers: previewHeaders(url) })
+    ).capture;
   } catch {
     rendered = undefined;
   }
@@ -56,6 +69,7 @@ export async function visualDiff(a: string, b: string): Promise<number> {
       const ctx = await browser.newContext({
         viewport: { width: 1280, height: 800 },
         reducedMotion: "reduce",
+        extraHTTPHeaders: previewHeaders(url),
       });
       const page = await ctx.newPage();
       await page.goto(url, { waitUntil: "networkidle", timeout: 20_000 }).catch(() => undefined);
@@ -74,7 +88,7 @@ export async function visualDiff(a: string, b: string): Promise<number> {
 
 export async function fetchText(url: string, signal: AbortSignal): Promise<string | null> {
   try {
-    const r = await politeFetch(url, { signal });
+    const r = await politeFetch(url, { signal, headers: previewHeaders(url) });
     return r.status < 400 ? r.body : null;
   } catch {
     return null;

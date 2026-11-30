@@ -1,7 +1,9 @@
 // publish, watch and rollback (spec section 10 steps 8 to 12, section 22 watch graph).
-import type { SiteConnector } from "@autopilot/core";
+import type { Site, SiteConnector } from "@autopilot/core";
 import { MergeBlockedError, type LiveRef } from "@autopilot/connectors";
 import type { JobContext } from "../runtime/context";
+import type { Emitter } from "../runtime/emitter";
+import { ToolLog, withToolLog } from "../runtime/tool-log";
 import { Renderer } from "../sense/lens";
 import { measurePage } from "../ship/measure";
 import { NotConnectedError, platformFor } from "../ship/platform";
@@ -115,8 +117,19 @@ async function enqueue(
 }
 
 export async function publishGraph(ctx: JobContext): Promise<Record<string, unknown>> {
-  const { db, site, emitter: e } = ctx;
+  const { site, emitter: e } = ctx;
   if (!site || !e) throw new Error("publish needs a site");
+  const tools = new ToolLog(e, "Courier");
+  return withToolLog(tools, () => publishSteps(ctx, site, e, tools));
+}
+
+async function publishSteps(
+  ctx: JobContext,
+  site: Site,
+  e: Emitter,
+  tools: ToolLog,
+): Promise<Record<string, unknown>> {
+  const { db } = ctx;
   const fix = await loadFix(ctx);
   if (fix.status !== "approved") return { skipped: `fix is ${fix.status}` };
   let platform: Resolved;
@@ -133,7 +146,20 @@ export async function publishGraph(ctx: JobContext): Promise<Record<string, unkn
   await e.status("Courier", "working", `Publishing: ${fix.title_plain}`);
   let live;
   try {
-    live = await platform.connector.publish(fix.payload.draftRef!);
+    live = await tools.run(
+      {
+        connector: "vercel",
+        action: "promote to live",
+        target: `pull request ${fix.payload.draftRef ?? ""}`.trim(),
+        message: `Put the change live: ${fix.title_plain}`,
+        failMessage: `Could not put the change live: ${fix.title_plain}`,
+        onError: (err) =>
+          err instanceof MergeBlockedError
+            ? { failMessage: "GitHub is not ready to merge this change yet" }
+            : {},
+      },
+      () => platform.connector.publish(fix.payload.draftRef!),
+    );
   } catch (err) {
     if (err instanceof MergeBlockedError) {
       await db.from("fixes").update({ status: "approved" }).eq("id", fix.id);
@@ -266,8 +292,19 @@ async function rollbackFix(
 }
 
 export async function watchGraph(ctx: JobContext): Promise<Record<string, unknown>> {
-  const { db, site, emitter: e, signal } = ctx;
+  const { site, emitter: e } = ctx;
   if (!site || !e) throw new Error("watch needs a site");
+  const tools = new ToolLog(e, "Sentinel");
+  return withToolLog(tools, () => watchSteps(ctx, site, e, tools));
+}
+
+async function watchSteps(
+  ctx: JobContext,
+  site: Site,
+  e: Emitter,
+  tools: ToolLog,
+): Promise<Record<string, unknown>> {
+  const { db, signal } = ctx;
   const input = ctx.msg.input as { fix_id?: string; check?: number };
   const fixes: FixRow[] = [];
   if (input.fix_id) fixes.push(await loadFix(ctx));
@@ -310,7 +347,19 @@ export async function watchGraph(ctx: JobContext): Promise<Record<string, unknow
       await e.status("Sentinel", "working", `Checking ${fix.title_plain}`);
       const paths = fix.before_metrics.paths ?? ["/"];
       const path = paths[0]!;
-      const m = await measurePage(renderer, new URL(path, platform.productionUrl).toString(), signal);
+      const watched = new URL(path, platform.productionUrl).toString();
+      const m = await tools.run(
+        {
+          connector: "site",
+          action: "measure speed",
+          target: watched,
+          message: `Measured the live page ${watched} after the change`,
+          failMessage: `Could not measure the live page ${watched}`,
+          sample: "site:watch",
+        },
+        () => measurePage(renderer, watched, signal),
+        (out) => ({ detail: `the page drew in ${out.lcpMs ?? 0} ms and answered ${out.page.status}` }),
+      );
       const now = {
         status: m.page.status,
         lcpMs: m.lcpMs,
@@ -362,6 +411,11 @@ export async function watchGraph(ctx: JobContext): Promise<Record<string, unknow
 }
 
 export async function rollbackGraph(ctx: JobContext): Promise<Record<string, unknown>> {
+  const e = ctx.emitter;
+  return e ? withToolLog(new ToolLog(e, "Sentinel"), () => rollbackSteps(ctx)) : rollbackSteps(ctx);
+}
+
+async function rollbackSteps(ctx: JobContext): Promise<Record<string, unknown>> {
   // Kill switch: turn the edge layer off so the original site is back instantly (spec section 17).
   if ((ctx.msg.input as { edge_disable?: boolean }).edge_disable) {
     const edge = await edgeConnectorFor(ctx.db, ctx.site!.id, ctx.site!.url);

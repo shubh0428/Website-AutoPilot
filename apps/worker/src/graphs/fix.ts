@@ -19,6 +19,7 @@ import { Renderer } from "../sense/lens";
 import { fetchText, measurePage, visualDiff } from "../ship/measure";
 import { NotConnectedError, platformFor, type SitePlatform } from "../ship/platform";
 import { notifyApprovers } from "../ship/notify";
+import { changeCode, ToolLog, withToolLog } from "../runtime/tool-log";
 
 interface IssueRow {
   id: string;
@@ -57,6 +58,7 @@ export async function fixGraph(ctx: JobContext): Promise<Record<string, unknown>
   const input = ctx.msg.input as { issue_id?: string; testHook?: "bad_change" | "slow_after_release" };
   let platform: SitePlatform | null = null;
   const renderer = new Renderer();
+  const tools = new ToolLog(e, "Courier");
 
   const graph = new StateGraph(State)
     .addNode("pick", async (): Promise<Partial<S>> => {
@@ -243,8 +245,9 @@ export async function fixGraph(ctx: JobContext): Promise<Record<string, unknown>
         .single();
       if (error) throw new Error(`could not record the fix: ${error.message}`);
       await db.from("issues").update({ status: "fixing" }).eq("id", issue.id);
+      const code = changeCode(draft.files);
       await e.emit(draft.agent, "change_proposed", `Proposed: ${draft.titlePlain}`, {
-        payload: { fix_id: fix.id, files: draft.files.map((f) => f.path) },
+        payload: { fix_id: fix.id, files: draft.files.map((f) => f.path), ...(code ? { code } : {}) },
       });
       return { draft, tier, fixId: fix.id };
     })
@@ -263,10 +266,17 @@ export async function fixGraph(ctx: JobContext): Promise<Record<string, unknown>
         kind: "code" as const,
         payload: { ruleId: d.ruleId, ruleName: d.ruleName, files: d.files },
       };
-      await e.emit("Courier", "tool_call", "GitHub: create branch, commit, open pull request", {
-        payload: { files: d.files.map((f) => f.path) },
-      });
-      const preview = await platform!.connector.applyChange(req);
+      tools.setAgent("Courier");
+      const preview = await tools.run(
+        {
+          connector: "github",
+          action: "open a pull request with a preview",
+          target: `${platform!.repo.owner}/${platform!.repo.repo}`,
+          message: "Opened a pull request with a preview of the change, ready to test",
+          failMessage: "Could not get a working preview of the change",
+        },
+        () => platform!.connector.applyChange(req),
+      );
       const pr = await platform!.github.getPullRequest(platform!.repo, Number(preview.draftRef));
       await db
         .from("fixes")
@@ -297,9 +307,23 @@ export async function fixGraph(ctx: JobContext): Promise<Record<string, unknown>
       const pairs = [];
       let beforeLcp: number | null = null;
       let afterLcp: number | null = null;
+      tools.setAgent("Judge");
+      const measure = (url: string, live: boolean) =>
+        tools.run(
+          {
+            connector: "site",
+            action: "measure speed",
+            target: url,
+            message: `Measured ${live ? "the live page" : "the preview"} ${url}`,
+            failMessage: `Could not measure ${live ? "the live page" : "the preview"} ${url}`,
+            sample: live ? "site:measure-live" : "site:measure-preview",
+          },
+          () => measurePage(renderer, url, signal),
+          (m) => ({ detail: `the page drew in ${m.lcpMs ?? 0} ms` }),
+        );
       for (const path of paths) {
-        const before = await measurePage(renderer, prod + path, signal);
-        const after = await measurePage(renderer, preview + path, signal);
+        const before = await measure(prod + path, true);
+        const after = await measure(preview + path, false);
         if (path === paths[0]) {
           beforeLcp = before.lcpMs;
           afterLcp = after.lcpMs;
@@ -310,7 +334,19 @@ export async function fixGraph(ctx: JobContext): Promise<Record<string, unknown>
       const visualIntended =
         ["Lantern", "Sprinter"].includes(d.agent) ||
         d.files.some((f) => f.path.endsWith(".html") && d.agent === "Scribe");
-      const ratio = await visualDiff(prod + paths[0], preview + paths[0]).catch(() => null);
+      const ratio = await tools
+        .run(
+          {
+            connector: "site",
+            action: "compare screenshots",
+            target: preview + paths[0],
+            message: "Compared pictures of the live page and the preview",
+            failMessage: "Could not compare pictures of the live page and the preview",
+          },
+          () => visualDiff(prod + paths[0], preview + paths[0]),
+          (r) => ({ detail: `${Math.round(r * 1000) / 10}% of the pixels changed` }),
+        )
+        .catch(() => null);
       const { data: kit } = await db
         .from("brand_kits")
         .select("banned_claims")
@@ -332,6 +368,20 @@ export async function fixGraph(ctx: JobContext): Promise<Record<string, unknown>
       });
       const first = pairs[0]!;
       const words = (p: typeof first.after | null) => (p ? (p.bots?.googlebot ?? p.raw).wordCount : null);
+      // One line per check, so the owner sees exactly what was tested and what the numbers were.
+      const shown = (v: string | number | null) => (v === null || v === "" ? "nothing" : String(v));
+      for (const check of report.checks) {
+        await tools.note({
+          connector: "site",
+          action: "check the preview",
+          target: check.name,
+          ok: check.passed,
+          agent: "Judge",
+          message: `Check passed: ${check.name}`,
+          failMessage: `Check failed: ${check.name}`,
+          detail: `before ${shown(check.before)}, after ${shown(check.after)}. ${check.detailPlain}`,
+        });
+      }
       await db
         .from("fixes")
         .update({
@@ -400,11 +450,21 @@ export async function fixGraph(ctx: JobContext): Promise<Record<string, unknown>
     .compile();
 
   try {
-    const out = await graph.invoke(
-      { issue: null, draft: null, fixId: null, draftRef: null, previewUrl: null, report: null, outcome: "" },
-      { signal },
-    );
-    return { outcome: out.outcome, fix_id: out.fixId, issue_id: out.issue?.id ?? null };
+    return await withToolLog(tools, async () => {
+      const out = await graph.invoke(
+        {
+          issue: null,
+          draft: null,
+          fixId: null,
+          draftRef: null,
+          previewUrl: null,
+          report: null,
+          outcome: "",
+        },
+        { signal },
+      );
+      return { outcome: out.outcome, fix_id: out.fixId, issue_id: out.issue?.id ?? null };
+    });
   } finally {
     await renderer.close();
   }

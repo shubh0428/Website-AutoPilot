@@ -139,6 +139,38 @@ export interface AgentEvent {
   payload?: Record<string, unknown>;
 }
 
+/** The payload of a tool_call event: one real call to an outside service or to the client's site. */
+export interface ToolCallPayload {
+  /** Which outside service this step touched. */
+  connector:
+    | "github"
+    | "vercel"
+    | "gsc"
+    | "ga4"
+    | "gbp"
+    | "indexnow"
+    | "bing"
+    | "anthropic"
+    | "openai"
+    | "gemini"
+    | "perplexity"
+    | "serp"
+    | "database"
+    | "cms"
+    | "edge"
+    | "email"
+    | "whatsapp"
+    | "stripe"
+    | "site"; // the client's own website (crawl, render, measure)
+  action: string; // short verb phrase, plain English: "open pull request", "read page"
+  target?: string; // what it acted on: "hs-Shubh/site#12", "https://example.com/about"
+  ok: boolean; // false when the call failed
+  ms?: number; // how long it took
+  detail?: string; // one short line of extra context or the error, no secrets, at most 200 characters
+  /** At most 40 lines of the file being written, for "the code running live". */
+  code?: { path: string; language?: string; snippet: string };
+}
+
 export type AgentLayer = "command" | "sense" | "diagnose" | "fix" | "grow" | "ship";
 
 export interface Agent<I, O> {

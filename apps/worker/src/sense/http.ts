@@ -22,6 +22,8 @@ export interface FetchOptions {
   maxBytes?: number;
   /** Read the body only for these content types (default: everything). */
   textOnly?: boolean;
+  /** Extra request headers, for example a Vercel preview bypass. Lower case keys. */
+  headers?: Record<string, string>;
 }
 
 /** Thrown when a URL must never be opened. Not retryable. */
@@ -105,6 +107,7 @@ export async function politeFetch(url: string, opts: FetchOptions = {}): Promise
         headers: {
           "user-agent": ua,
           accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+          ...(opts.headers ?? {}),
         },
       });
     } catch (e) {

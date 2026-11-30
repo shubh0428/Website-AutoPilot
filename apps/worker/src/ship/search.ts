@@ -1,6 +1,7 @@
 // Search connectors for a site (Search Console, IndexNow and Bing, GA4) and the database sink they write to.
-import type { Db, SearchConnector } from "@autopilot/core";
+import type { Db, SearchConnector, ToolCallPayload } from "@autopilot/core";
 import {
+  GoogleApiError,
   GoogleAuth,
   Ga4Connector,
   GscConnector,
@@ -8,11 +9,13 @@ import {
   parseServiceAccount,
   serviceAccountProblem,
   type Fetch,
+  type InspectionRow,
   type SearchSink,
 } from "@autopilot/connectors";
 import { generateKeyPairSync } from "node:crypto";
 import type { JobContext } from "../runtime/context";
 import { flag } from "../env";
+import { currentToolLog, type ToolStep } from "../runtime/tool-log";
 
 let searchFetch: Fetch = fetch;
 /** Test seam: route Google and IndexNow calls through a fake HTTP layer. */
@@ -47,6 +50,88 @@ function useSearchMock() {
     if (url.includes("searchAnalytics")) return Response.json({ rows: [] });
     return new Response(null, { status: url.includes("indexnow") ? 202 : 200 });
   }) as typeof fetch;
+}
+
+const SERVICE_NAME: Record<string, string> = {
+  gsc: "Search Console",
+  ga4: "Google Analytics",
+  bing: "Bing",
+};
+
+/** What a Google refusal means in plain words, so a switched off API never looks like missing access. */
+function googleReason(err: unknown): string | undefined {
+  if (!(err instanceof GoogleApiError)) return undefined;
+  if (err.kind === "api_disabled")
+    return `the Google service we need is switched off on our side (status ${err.status})`;
+  if (err.kind === "no_access")
+    return `our service account cannot read this property yet (status ${err.status})`;
+  if (err.kind === "bad_key") return `Google did not accept our service account key (status ${err.status})`;
+  return `Google answered with status ${err.status}`;
+}
+
+/**
+ * Wraps the calls a search connector makes to Google, Bing and IndexNow so each one shows on the
+ * Agent Floor. A proxy keeps the connector itself intact, including its class.
+ */
+function loggedSearch<T extends SearchConnector>(connector: T, mock: boolean): T {
+  const kind = connector.kind;
+  const service = SERVICE_NAME[kind] ?? kind.toUpperCase();
+  const mockNote = mock ? "mock, nothing left this machine" : undefined;
+  const steps: Record<string, (args: unknown[]) => ToolStep> = {
+    pullDaily: (a) => ({
+      connector: kind as ToolCallPayload["connector"],
+      action: "pull daily data",
+      target: String(a[1]),
+      message: `Pulled the ${service} numbers for ${String(a[1])}`,
+      failMessage: `Could not read the ${service} numbers`,
+      detail: mockNote,
+      onError: (err) => ({ detail: googleReason(err) }),
+    }),
+    afterDeploy: (a) => {
+      const urls = (a[1] ?? []) as string[];
+      const ping = kind === "bing";
+      return {
+        connector: ping ? "indexnow" : (kind as ToolCallPayload["connector"]),
+        action: ping ? "ping" : "resubmit sitemap",
+        target: urls[0],
+        message: ping
+          ? `Told Bing and IndexNow about ${urls.length} changed page${urls.length === 1 ? "" : "s"}`
+          : "Asked Google to read the sitemap again",
+        failMessage: ping
+          ? "Bing and IndexNow did not accept the list of changed pages"
+          : "Google did not accept the sitemap",
+        detail: mockNote,
+        onError: (err) => ({ detail: googleReason(err) }),
+      };
+    },
+    inspect: (a) => ({
+      connector: "gsc",
+      action: "inspect a URL",
+      target: String(a[0]),
+      message: `Asked Google how it sees ${String(a[0])}`,
+      failMessage: "Could not ask Google how it sees this page",
+      detail: mockNote,
+      onError: (err) => ({ detail: googleReason(err) }),
+    }),
+  };
+  return new Proxy(connector, {
+    get(target, prop) {
+      const value = Reflect.get(target, prop) as unknown;
+      const step = typeof prop === "string" ? steps[prop] : undefined;
+      if (!step || typeof value !== "function") return value;
+      const method = value as (...a: unknown[]) => Promise<unknown>;
+      return (...args: unknown[]) => {
+        const call = () => method.apply(target, args);
+        const tools = currentToolLog();
+        if (!tools) return call();
+        return tools.run(step(args), call, (out) =>
+          prop === "inspect"
+            ? { detail: `Google says ${(out as InspectionRow).verdict ?? "nothing yet"}` }
+            : {},
+        );
+      };
+    },
+  });
 }
 
 export function dbSink(db: Db, emit?: (msg: string) => Promise<void>): SearchSink {
@@ -128,11 +213,14 @@ export async function searchConnectorsFor(ctx: JobContext): Promise<SiteSearch> 
   if (gsc && sa) {
     const meta = gsc.meta as { property?: string; sitemap?: string };
     out.push(
-      new GscConnector(
-        new GoogleAuth(sa, searchFetch),
-        meta.property ?? `sc-domain:${site.domain}`,
-        meta.sitemap ?? `https://${host}/sitemap.xml`,
-        sink,
+      loggedSearch(
+        new GscConnector(
+          new GoogleAuth(sa, searchFetch),
+          meta.property ?? `sc-domain:${site.domain}`,
+          meta.sitemap ?? `https://${host}/sitemap.xml`,
+          sink,
+        ),
+        mock,
       ),
     );
   } else missing.push("Search Console");
@@ -144,16 +232,20 @@ export async function searchConnectorsFor(ctx: JobContext): Promise<SiteSearch> 
     if (typeof secret === "string" && secret) bingKey = secret;
   }
   const key = process.env.INDEXNOW_KEY;
-  if (key) out.push(new IndexNowConnector(host, key, sink, searchFetch, bingKey, site.url));
+  if (key)
+    out.push(loggedSearch(new IndexNowConnector(host, key, sink, searchFetch, bingKey, site.url), mock));
   else missing.push("IndexNow");
 
   const ga4 = conn("ga4");
   if (ga4 && sa)
     out.push(
-      new Ga4Connector(
-        new GoogleAuth(sa, searchFetch),
-        String((ga4.meta as { property_id: string }).property_id),
-        sink,
+      loggedSearch(
+        new Ga4Connector(
+          new GoogleAuth(sa, searchFetch),
+          String((ga4.meta as { property_id: string }).property_id),
+          sink,
+        ),
+        mock,
       ),
     );
   return { connectors: out, missing, bingStats: !!bingKey };

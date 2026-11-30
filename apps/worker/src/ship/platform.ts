@@ -11,13 +11,18 @@ import {
   MockGitHub,
   MockVercel,
   VercelRest,
+  type CheckSummary,
+  type Deployment,
+  type FileChange,
   type GitHubApi,
+  type PullRequest,
   type RepoRef,
   type MockGitHubState,
   type MockVercelState,
   type VercelApi,
 } from "@autopilot/connectors";
 import { flag } from "../env";
+import { changeCode, currentToolLog, type ToolOutcome, type ToolStep } from "../runtime/tool-log";
 
 export interface SitePlatform {
   connector: GitHubVercelConnector;
@@ -26,6 +31,183 @@ export interface SitePlatform {
   repo: RepoRef;
   productionUrl: string;
   mock: boolean;
+}
+
+type StepFor = (args: unknown[]) => ToolStep;
+interface LoggedCall {
+  step: StepFor;
+  after?: (out: unknown) => ToolOutcome;
+}
+
+/**
+ * Wraps the named methods of an API so every real call writes one tool_call event on the Agent Floor.
+ * A proxy keeps the original object intact (instanceof, mock helpers); with no job running, nothing is written.
+ */
+function logCalls<T extends object>(api: T, calls: Record<string, LoggedCall>): T {
+  return new Proxy(api, {
+    get(target, prop) {
+      const value = Reflect.get(target, prop) as unknown;
+      const logged = typeof prop === "string" ? calls[prop] : undefined;
+      if (!logged || typeof value !== "function") return value;
+      const method = value as (...a: unknown[]) => Promise<unknown>;
+      return (...args: unknown[]) => {
+        const call = () => method.apply(target, args);
+        const tools = currentToolLog();
+        return tools ? tools.run(logged.step(args), call, logged.after) : call();
+      };
+    },
+  });
+}
+
+const shortSha = (sha: string) => sha.slice(0, 7);
+
+/** Every GitHub step the owner sees: the branch, the commit with its code, the pull request, the merge. */
+function loggedGitHub(api: GitHubApi, repo: RepoRef): GitHubApi {
+  const name = `${repo.owner}/${repo.repo}`;
+  const pr = (n: unknown) => `${name}#${String(n)}`;
+  return logCalls(api, {
+    createBranch: {
+      step: (a) => ({
+        connector: "github",
+        action: "create branch",
+        target: String(a[1]),
+        message: `Created a branch on GitHub for this change: ${String(a[1])}`,
+        failMessage: "That branch name is already taken on GitHub, so another name is needed",
+      }),
+    },
+    commitFiles: {
+      step: (a) => {
+        const files = (a[3] ?? []) as FileChange[];
+        return {
+          connector: "github",
+          action: "commit files",
+          target: String(a[1]),
+          message: `Wrote ${files.length} file${files.length === 1 ? "" : "s"} and saved the change to GitHub`,
+          failMessage: "Could not save the changed files to GitHub",
+          detail: files.map((f) => f.path).join(", "),
+          code: changeCode(files),
+        };
+      },
+    },
+    openPullRequest: {
+      step: (a) => ({
+        connector: "github",
+        action: "open pull request",
+        target: String((a[1] as { head?: string } | undefined)?.head ?? name),
+        message: "Opened a pull request on GitHub with the change",
+        failMessage: "Could not open the pull request on GitHub",
+      }),
+      after: (out) => ({ target: pr((out as PullRequest).number) }),
+    },
+    commentOnPullRequest: {
+      step: (a) => ({
+        connector: "github",
+        action: "comment on pull request",
+        target: pr(a[1]),
+        message: "Left a note on the pull request explaining what happened",
+      }),
+    },
+    checks: {
+      step: (a) => ({
+        connector: "github",
+        action: "read checks",
+        target: shortSha(String(a[1])),
+        message: "Read the test results from GitHub",
+        failMessage: "Could not read the test results from GitHub",
+      }),
+      after: (out) => {
+        const c = out as CheckSummary;
+        return { detail: `${c.completed} of ${c.total} finished, ${c.failed} failed` };
+      },
+    },
+    mergeable: {
+      step: (a) => ({
+        connector: "github",
+        action: "read the merge rules",
+        target: pr(a[1]),
+        message: "Checked whether GitHub allows this change to be merged",
+      }),
+      after: (out) => {
+        const m = out as { ok: boolean; reason?: string };
+        return { detail: m.ok ? "the merge is allowed" : (m.reason ?? "the merge is not allowed yet") };
+      },
+    },
+    merge: {
+      step: (a) => ({
+        connector: "github",
+        action: "merge",
+        target: pr(a[1]),
+        message: "Merged the pull request, so the change goes to the live site",
+        failMessage: "Could not merge the pull request on GitHub",
+      }),
+    },
+    revert: {
+      step: (a) => ({
+        connector: "github",
+        action: "revert",
+        target: pr(a[1]),
+        message: "Opened a pull request that undoes the change",
+        failMessage: "Could not open the pull request that undoes the change",
+      }),
+    },
+    createCheckRun: {
+      step: (a) => ({
+        connector: "github",
+        action: "write a check result",
+        target: shortSha(String((a[1] as { sha?: string } | undefined)?.sha ?? "")),
+        message: "Wrote our check result on the pull request",
+      }),
+    },
+  });
+}
+
+/** Every Vercel step: waiting for the preview, reading the deploy state, rolling back. */
+function loggedVercel(api: VercelApi): VercelApi {
+  const stateOf = (out: unknown) => {
+    const list = out as Deployment[];
+    return { detail: list[0] ? `the build is ${list[0].state}` : "no build yet" };
+  };
+  return logCalls(api, {
+    listDeployments: {
+      step: (a) => {
+        const q = (a[1] ?? {}) as { target?: string; sha?: string };
+        const live = q.target === "production";
+        return {
+          connector: "vercel",
+          action: live ? "read the deploy state" : "wait for the preview",
+          target: q.sha ? shortSha(q.sha) : (q.target ?? "preview"),
+          message: live
+            ? "Checked with Vercel whether the new version is live"
+            : "Checked with Vercel whether the preview is ready",
+          failMessage: live
+            ? "Could not read the deploy state from Vercel"
+            : "Could not read the preview state from Vercel",
+          sample: live ? "vercel:production" : "vercel:preview",
+        };
+      },
+      after: stateOf,
+    },
+    getDeployment: {
+      step: (a) => ({
+        connector: "vercel",
+        action: "read the deploy state",
+        target: String(a[0]),
+        message: "Read the deploy state from Vercel",
+        failMessage: "Could not read the deploy state from Vercel",
+        sample: "vercel:deployment",
+      }),
+      after: (out) => ({ detail: `the build is ${(out as Deployment).state}` }),
+    },
+    rollback: {
+      step: (a) => ({
+        connector: "vercel",
+        action: "roll back",
+        target: String(a[1]),
+        message: "Pointed the live site back at the version from before the change",
+        failMessage: "Could not point the live site back at the earlier version",
+      }),
+    },
+  });
 }
 
 const REPO_ROOT = resolve(fileURLToPath(new URL("../../../../", import.meta.url)));
@@ -89,9 +271,11 @@ export function mockPlatform(siteId: string, appUrl = process.env.APP_URL ?? "ht
         save();
       }
       const repo = { owner: "test-site", repo: "interior-design" };
+      const loggedGh = loggedGitHub(github, repo);
+      const loggedVc = loggedVercel(vercel);
       const connector = new GitHubVercelConnector({
-        github,
-        vercel,
+        github: loggedGh,
+        vercel: loggedVc,
         repo,
         vercelProjectId: "prj_mock",
         appUrl,
@@ -100,8 +284,8 @@ export function mockPlatform(siteId: string, appUrl = process.env.APP_URL ?? "ht
       });
       return {
         connector,
-        github,
-        vercel,
+        github: loggedGh,
+        vercel: loggedVc,
         repo,
         productionUrl: vercel.productionOrigin,
         mock: true,
@@ -162,17 +346,19 @@ export async function platformFor(db: Db, siteId: string): Promise<SitePlatform>
   const vmeta = vc.meta as { project_id: string; team_id?: string };
   const vercel = new VercelRest(token, vmeta.team_id);
   const repo = { owner: meta.owner, repo: meta.repo };
+  const loggedGh = loggedGitHub(github, repo);
+  const loggedVc = loggedVercel(vercel);
   const connector = new GitHubVercelConnector({
-    github,
-    vercel,
+    github: loggedGh,
+    vercel: loggedVc,
     repo,
     vercelProjectId: vmeta.project_id,
     appUrl: process.env.APP_URL ?? "",
   });
   return {
     connector,
-    github,
-    vercel,
+    github: loggedGh,
+    vercel: loggedVc,
     repo,
     productionUrl: await vercel.productionUrl(vmeta.project_id),
     mock: false,

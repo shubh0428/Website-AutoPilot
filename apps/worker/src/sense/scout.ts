@@ -13,6 +13,7 @@ import {
 } from "@autopilot/rules";
 import { AbortError } from "../runtime/sleep";
 import { log } from "../runtime/log";
+import type { ToolLog } from "../runtime/tool-log";
 import { BlockedUrlError, isLocalHost, politeFetch, type FetchResult } from "./http";
 
 /** Our robots.txt token (spec section 17). Without a group of its own the "*" group applies. */
@@ -27,6 +28,8 @@ export interface ScoutOptions {
   /** Distinct links to other websites to check for 404 or 410 (C12). Off by default; the full scan turns it on. */
   maxExternalLinkChecks?: number;
   onProgress?: (done: number, total: number, url: string) => Promise<void> | void;
+  /** Writes one tool_call event per page read, sampled, so the owner sees the crawl live. */
+  toolLog?: ToolLog;
 }
 
 export interface LinkEdge {
@@ -128,7 +131,32 @@ export async function scout(opts: ScoutOptions): Promise<ScoutResult> {
   const local = isLocalHost(startUrl.hostname);
 
   // robots.txt first so every later fetch can obey it.
-  const robotsTxt = await fetchFile(`${origin}/robots.txt`, signal);
+  const tools = opts.toolLog;
+  const readFile = (url: string, step: { action: string; message: string; fail: string; sample: string }) =>
+    tools
+      ? tools.run(
+          {
+            connector: "site",
+            action: step.action,
+            target: url,
+            message: step.message,
+            failMessage: step.fail,
+            agent: "Scout",
+            sample: step.sample,
+          },
+          () => fetchFile(url, signal),
+          (file) => ({
+            ok: !!file && file.status < 400,
+            detail: file ? `the site answered ${file.status}` : "the site did not answer",
+          }),
+        )
+      : fetchFile(url, signal);
+  const robotsTxt = await readFile(`${origin}/robots.txt`, {
+    action: "read the robots file",
+    message: "Read the robots file, which tells search engines what they may look at",
+    fail: "This site has no robots file yet",
+    sample: "site:robots",
+  });
   const robots = robotsTxt && robotsTxt.status < 400 && robotsTxt.body ? parseRobots(robotsTxt.body) : null;
   const allowed = (url: string) => {
     if (isPrivatePath(url)) return false;
@@ -152,7 +180,12 @@ export async function scout(opts: ScoutOptions): Promise<ScoutResult> {
   const loadSitemap = async (url: string, isChild: boolean) => {
     if (fetchedSitemaps.has(url) || isPrivatePath(url)) return;
     fetchedSitemaps.add(url);
-    const file = await fetchFile(url, signal);
+    const file = await readFile(url, {
+      action: "read sitemap",
+      message: `Read the sitemap ${url}`,
+      fail: `There is no sitemap at ${url}`,
+      sample: "site:sitemap",
+    });
     if (!file) return;
     if (!isChild && sitemapStatus === 0) sitemapStatus = file.status;
     if (file.status >= 400 || !file.body) return;
@@ -199,9 +232,25 @@ export async function scout(opts: ScoutOptions): Promise<ScoutResult> {
     if (!next) break;
     if (!allowed(next.url)) continue;
 
+    const requested = next.url;
+    const readPage = () => politeFetch(requested, { signal, textOnly: true });
     let res: FetchResult;
     try {
-      res = await politeFetch(next.url, { signal, textOnly: true });
+      res = tools
+        ? await tools.run(
+            {
+              connector: "site",
+              action: "read page",
+              target: requested,
+              message: `Read the page ${requested}`,
+              failMessage: `Could not read the page ${requested}`,
+              agent: "Scout",
+              sample: "site:page",
+            },
+            readPage,
+            (r) => ({ ok: r.status < 400, detail: `the site answered ${r.status}` }),
+          )
+        : await readPage();
     } catch (e) {
       if (e instanceof AbortError) throw e;
       if (e instanceof BlockedUrlError) continue;
@@ -276,6 +325,25 @@ export async function scout(opts: ScoutOptions): Promise<ScoutResult> {
   for (const p of pages) p.inboundInternalLinks = inbound.get(p.url)?.size ?? 0;
 
   // Broken internal links: statuses we already know, plus up to N extra checks for unvisited targets.
+  const checkLink = (url: string) =>
+    tools
+      ? tools.run(
+          {
+            connector: "site",
+            action: "check a link",
+            target: url,
+            message: `Checked where the link to ${url} goes`,
+            failMessage: `Could not check the link to ${url}`,
+            agent: "Scout",
+            sample: "site:link",
+          },
+          () => checkStatus(url, signal),
+          (status) => ({
+            ok: status !== null && status < 400,
+            detail: status === null ? "no answer" : `the page answered ${status}`,
+          }),
+        )
+      : checkStatus(url, signal);
   let extra = maxExtraChecks;
   for (const e of edges.values()) {
     if (!e.internal) continue;
@@ -286,7 +354,7 @@ export async function scout(opts: ScoutOptions): Promise<ScoutResult> {
     if (extra <= 0 || isPrivatePath(e.to) || !allowed(e.to) || NON_PAGE_EXT_RE.test(new URL(e.to).pathname))
       continue;
     extra--;
-    const status = await checkStatus(e.to, signal);
+    const status = await checkLink(e.to);
     if (status !== null) {
       statusByUrl.set(e.to, status);
       e.status = status;
@@ -297,7 +365,7 @@ export async function scout(opts: ScoutOptions): Promise<ScoutResult> {
   const external = new Map<string, number | null>();
   for (const e of edges.values()) {
     if (e.internal || !/^https?:/i.test(e.to) || external.size >= maxExternalChecks) continue;
-    if (!external.has(e.to)) external.set(e.to, await checkStatus(e.to, signal));
+    if (!external.has(e.to)) external.set(e.to, await checkLink(e.to));
   }
   const brokenLinks = [...edges.values()]
     .filter((e) => e.internal && e.status !== null && e.status >= 400)

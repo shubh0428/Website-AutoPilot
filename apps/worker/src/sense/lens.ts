@@ -9,6 +9,7 @@ import { BOT_BY_KEY, BOTS, FREE_SCAN_BOTS, HUMAN_USER_AGENT } from "@autopilot/c
 import { extractPage, isPrivatePath, SENSITIVE_ENTITY_RE } from "@autopilot/rules";
 import { AbortError, sleep } from "../runtime/sleep";
 import { log } from "../runtime/log";
+import type { ToolLog } from "../runtime/tool-log";
 import { politeFetch, politeWait } from "./http";
 import { sameSite } from "./scout";
 
@@ -94,6 +95,8 @@ export interface RenderOptions {
   origin: string;
   /** Store the viewport screenshot and return its storage path. Omitted: no screenshot (free scans). */
   screenshot?: (url: string, jpeg: Uint8Array) => Promise<string | null>;
+  /** Extra request headers, for example a Vercel preview bypass. */
+  headers?: Record<string, string>;
 }
 
 export interface RenderOutput {
@@ -124,7 +127,11 @@ export class Renderer {
     if (signal.aborted) throw new AbortError();
     if (isPrivatePath(url)) throw new Error("Private paths are never opened");
     const browser = await this.launch(signal);
-    const context = await browser.newContext({ userAgent: HUMAN_USER_AGENT, viewport: VIEWPORT });
+    const context = await browser.newContext({
+      userAgent: HUMAN_USER_AGENT,
+      viewport: VIEWPORT,
+      ...(opts.headers && Object.keys(opts.headers).length ? { extraHTTPHeaders: opts.headers } : {}),
+    });
     try {
       const page = await context.newPage();
       // Scripts on the page may navigate anywhere; never let a document load from a private path.
@@ -259,6 +266,8 @@ export interface LensOptions {
   signal: AbortSignal;
   screenshot?: RenderOptions["screenshot"];
   onProgress?: (done: number, total: number, url: string) => Promise<void> | void;
+  /** Writes one tool_call event per bot read and per render, sampled. */
+  toolLog?: ToolLog;
 }
 
 export interface LensResult {
@@ -278,11 +287,27 @@ export async function lens(opts: LensOptions): Promise<LensResult> {
     await opts.onProgress?.(done, total, url);
   };
 
+  const tools = opts.toolLog;
   const fetchBots = async () => {
     for (const page of keyPages) {
       for (const key of opts.bots) {
         try {
-          const r = await politeFetch(page.url, { ua: BOT_BY_KEY[key].userAgent, signal, textOnly: true });
+          const read = () => politeFetch(page.url, { ua: BOT_BY_KEY[key].userAgent, signal, textOnly: true });
+          const r = tools
+            ? await tools.run(
+                {
+                  connector: "site",
+                  action: "read page as a bot",
+                  target: page.url,
+                  message: `Read ${page.url} the way ${BOT_BY_KEY[key].owner} ${BOT_BY_KEY[key].token} sees it`,
+                  failMessage: `Could not read ${page.url} as ${BOT_BY_KEY[key].token}`,
+                  agent: "Lens",
+                  sample: "site:bot",
+                },
+                read,
+                (out) => ({ ok: out.status < 400, detail: `the site answered ${out.status}` }),
+              )
+            : await read();
           const html = /html/i.test(r.headers["content-type"] ?? "") ? r.body : "";
           page.bots = {
             ...page.bots,
@@ -310,11 +335,23 @@ export async function lens(opts: LensOptions): Promise<LensResult> {
     const worker = async () => {
       for (let page = queue.shift(); page; page = queue.shift()) {
         try {
-          const out = await opts.renderer.render(page.url, {
-            signal,
-            origin: crawl.origin,
-            screenshot: opts.screenshot,
-          });
+          const draw = () =>
+            opts.renderer.render(page.url, { signal, origin: crawl.origin, screenshot: opts.screenshot });
+          const out = tools
+            ? await tools.run(
+                {
+                  connector: "site",
+                  action: "render page",
+                  target: page.url,
+                  message: `Opened ${page.url} in a browser, the way a visitor sees it`,
+                  failMessage: `Could not open ${page.url} in a browser`,
+                  agent: "Lens",
+                  sample: "site:render",
+                },
+                draw,
+                (r) => ({ detail: `the page drew in ${r.capture.lighthouse?.lcpMs ?? 0} ms` }),
+              )
+            : await draw();
           page.rendered = out.capture;
           for (const h of out.networkHosts) hosts.add(h);
         } catch (e) {
