@@ -5,8 +5,9 @@
 // Docs: Vercel project settings, Deployment Protection, Protection Bypass for Automation.
 
 const HEADER = "x-vercel-protection-bypass";
-/** Asks Vercel to set a cookie too, so the browser's later requests on the same page also pass. */
-const COOKIE_HEADER = "x-vercel-set-bypass-cookie";
+// Vercel also accepts x-vercel-set-bypass-cookie, but asking for the cookie makes it answer 307 and
+// redirect to the same address. The Judge read that redirect as a broken page, so only the plain
+// header is sent: it returns the page itself with 200.
 
 /** True for a Vercel preview address, the only place the secret is ever sent. */
 export function isVercelPreview(url: string): boolean {
@@ -24,7 +25,7 @@ export function isVercelPreview(url: string): boolean {
 export function previewHeaders(url: string): Record<string, string> {
   const secret = process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
   if (!secret || !isVercelPreview(url)) return {};
-  return { [HEADER]: secret, [COOKIE_HEADER]: "samesitenone" };
+  return { [HEADER]: secret };
 }
 
 /** True when a page answered with a Vercel login redirect, so the test would have been meaningless. */
