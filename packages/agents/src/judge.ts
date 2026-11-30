@@ -39,8 +39,19 @@ export interface JudgeInput {
 const JUDGED_RULES = ["R001", "R009", "R011", "R012", "R014", "R015", "R016", "R019", "R025"];
 
 const botWords = (p: CrawlPage | null) => (p ? (p.bots?.googlebot ?? p.raw).wordCount : null);
-const noindex = (p: CrawlPage | null) =>
-  /noindex/i.test(p?.raw.metaRobots ?? "") || /noindex/i.test(p?.raw.headers["x-robots-tag"] ?? "");
+const hostOfUrl = (u: string): string | null => {
+  try {
+    return new URL(u).hostname;
+  } catch {
+    return null;
+  }
+};
+// Vercel stamps x-robots-tag: noindex on every preview deployment, so that header says nothing about
+// the change being tested. On a preview only the page's own robots tag is read; on a real address both
+// are read, because there the header is the site's own choice.
+const noindex = (p: CrawlPage | null, isPreview = false) =>
+  /noindex/i.test(p?.raw.metaRobots ?? "") ||
+  (!isPreview && /noindex/i.test(p?.raw.headers["x-robots-tag"] ?? ""));
 
 async function seriousFindings(siteUrl: string, pages: CrawlPage[], facts: Fact[]): Promise<number> {
   const ctx: RuleContext = {
@@ -60,6 +71,8 @@ export async function judge(input: JudgeInput): Promise<JudgeReport> {
   const add = (c: JudgeCheck) => checks.push(c);
 
   for (const { path, before, after } of input.pairs) {
+    // The "after" page is fetched from the preview deployment; the "before" page is the real site.
+    const afterIsPreview = /(^|\.)vercel\.app$/i.test(hostOfUrl(after.url) ?? "");
     add({
       name: `Page answers on preview: ${path}`,
       before: before?.status ?? null,
@@ -73,10 +86,10 @@ export async function judge(input: JudgeInput): Promise<JudgeReport> {
     add({
       name: `Still indexable: ${path}`,
       before: noindex(before) ? "noindex" : "indexable",
-      after: noindex(after) ? "noindex" : "indexable",
-      passed: !noindex(after) || noindex(before),
+      after: noindex(after, afterIsPreview) ? "noindex" : "indexable",
+      passed: !noindex(after, afterIsPreview) || noindex(before),
       detailPlain:
-        noindex(after) && !noindex(before)
+        noindex(after, afterIsPreview) && !noindex(before)
           ? "The change would hide this page from Google (noindex)."
           : "Google can still index the page.",
     });

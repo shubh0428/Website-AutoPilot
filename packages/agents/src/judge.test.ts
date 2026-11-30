@@ -54,3 +54,37 @@ describe("Judge", () => {
     expect(r.passed).toBe(false);
   });
 });
+
+describe("preview noindex header", () => {
+  it("ignores the host's own noindex on a preview, but not on a real address", async () => {
+    const headers = { "x-robots-tag": "noindex" };
+    const onPreview = await judge({
+      siteUrl: URL,
+      pairs: [
+        {
+          path: "/",
+          before,
+          after: makePage({
+            url: "https://my-app-abc.vercel.app/",
+            raw: healthyHtml(),
+            rendered: healthyHtml(),
+            headers,
+          }),
+        },
+      ],
+    });
+    expect(onPreview.checks.find((c) => c.name.startsWith("Still indexable"))?.passed).toBe(true);
+
+    const onRealSite = await judge({
+      siteUrl: URL,
+      pairs: [
+        {
+          path: "/",
+          before,
+          after: makePage({ url: URL, raw: healthyHtml(), rendered: healthyHtml(), headers }),
+        },
+      ],
+    });
+    expect(onRealSite.checks.find((c) => c.name.startsWith("Still indexable"))?.passed).toBe(false);
+  });
+});
