@@ -9,6 +9,19 @@ export interface ContentTableConfig {
   publishColumn: string; // boolean column that makes a row public
   slugColumn?: string;
   urlPattern?: string; // e.g. "https://site.example/blog/{slug}"
+  /**
+   * What this table calls each part of a post. Every site names these differently, for example a body
+   * column called "content" or "body", so a post is written with the names the table really has instead
+   * of a fixed guess. Anything left out is simply not written.
+   */
+  columns?: {
+    title?: string;
+    description?: string;
+    body?: string;
+    jsonld?: string;
+    imageUrl?: string;
+    imageAlt?: string;
+  };
 }
 
 export interface DbRowsPayload {

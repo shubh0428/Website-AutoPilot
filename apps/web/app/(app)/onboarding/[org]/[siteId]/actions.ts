@@ -582,7 +582,7 @@ export async function saveTableMap(
     const t = byName.get(c.table);
     if (!t) return { ok: false, error: `${c.table} is no longer in your database. Read the tables again.` };
     if (!(LABELS as readonly string[]).includes(c.label)) return { ok: false, error: "Unknown table label." };
-    let meta: Record<string, string> = {};
+    let meta: Record<string, unknown> = {};
     if (c.label === "content") {
       if (!t.columns.includes(c.key)) return { ok: false, error: `Pick the key column for ${c.table}.` };
       if (!t.columns.includes(c.publishColumn))
@@ -597,6 +597,17 @@ export async function saveTableMap(
       meta = { key: c.key, publishColumn: c.publishColumn };
       if (c.slugColumn) meta.slugColumn = c.slugColumn;
       if (c.urlPattern) meta.urlPattern = c.urlPattern;
+      // Which column holds each part of a post. Every site names these differently, so the real column
+      // names are recorded here and a part with no column is simply not written later.
+      const pick = (...names: string[]) => names.find((n) => t.columns.includes(n));
+      meta.columns = {
+        title: pick("title", "name", "heading"),
+        description: pick("seo_description", "description", "excerpt", "summary", "meta_description"),
+        body: pick("content", "body", "body_html", "html", "post_content"),
+        jsonld: pick("jsonld", "json_ld", "schema", "structured_data"),
+        imageUrl: pick("cover_image", "image_url", "image", "featured_image", "hero_image"),
+        imageAlt: pick("image_alt", "cover_image_alt", "alt_text", "image_alt_text"),
+      };
       content.push(t.table);
     }
     rows.push({

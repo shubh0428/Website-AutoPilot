@@ -19,6 +19,7 @@ import { NotConnectedError } from "../ship/platform";
 import { notifyApprovers } from "../ship/notify";
 import { optimiseImage } from "../ship/images";
 import { flag } from "../env";
+import type { ContentTableConfig } from "@autopilot/connectors";
 
 export interface DraftPost {
   title: string;
@@ -62,6 +63,33 @@ export function blogPostingSchema(post: DraftPost, url: string, brand: string, i
     publisher: { "@type": "Organization", name: brand },
     ...(image ? { image } : {}),
   };
+}
+
+/**
+ * One post, written with the column names the client's table really uses. Every site names these
+ * differently, for example a body column called "content" or "body", so a part with no column is left
+ * out rather than guessed: a wrong name fails the whole insert.
+ */
+export function postRow(
+  table: ContentTableConfig,
+  post: DraftPost,
+  jsonld: unknown,
+  image?: { url: string; alt: string },
+): Record<string, unknown> {
+  const col = table.columns ?? {};
+  const row: Record<string, unknown> = { [table.slugColumn ?? "slug"]: post.slug };
+  const put = (name: string | undefined, value: unknown) => {
+    if (name) row[name] = value;
+  };
+  put(col.title ?? "title", post.title);
+  put(col.description, post.description);
+  put(col.body, post.bodyHtml);
+  put(col.jsonld, jsonld);
+  if (image) {
+    put(col.imageUrl, image.url);
+    put(col.imageAlt, image.alt);
+  }
+  return row;
 }
 
 export async function contentGraph(ctx: JobContext): Promise<Record<string, unknown>> {
@@ -240,14 +268,7 @@ export async function contentGraph(ctx: JobContext): Promise<Record<string, unkn
     .select("id")
     .single();
   fixId = fix!.id;
-  const row: Record<string, unknown> = {
-    [table.slugColumn ?? "slug"]: post.slug,
-    title: post.title,
-    description: post.description,
-    body: post.bodyHtml,
-    jsonld,
-  };
-  if (image) Object.assign(row, { image_url: image.url, image_alt: image.alt });
+  const row = postRow(table, post, jsonld, image);
   await e.status("Courier", "working", "Saving the post as a draft in your database");
   const preview = await db2.connector.applyChange({
     siteId: site.id,
