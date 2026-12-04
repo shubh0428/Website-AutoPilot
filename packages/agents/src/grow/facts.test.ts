@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   containsValue,
+  cleanEmail,
   extractFacts,
   factTier,
   findConflicts,
@@ -96,5 +97,31 @@ describe("Ledger T04 replacement", () => {
     expect(factTier("price_from")).toBe("red");
     expect(factTier("licence")).toBe("red");
     expect(factTier("phone")).toBe("amber");
+  });
+});
+
+describe("Addresses on pages that run words together", () => {
+  // A real footer: phone, address and city with nothing between them once the tags are gone.
+  const GLUED = "Get in Touch +91 97201 30734cornelianexecutiveinteriors@gmail.comFaridabad, Haryana";
+
+  it("reads a clean address out of a run on footer", () => {
+    const emails = extractFacts(GLUED)
+      .filter((c) => c.key === "email")
+      .map((c) => c.value);
+    expect(emails).toEqual(["cornelianexecutiveinteriors@gmail.com"]);
+  });
+
+  it("leaves a normal address exactly as written", () => {
+    expect(cleanEmail("Hello.There+tag@Mail.Example.co.uk")).toBe("hello.there+tag@mail.example.co.uk");
+    expect(cleanEmail("studio@cornelian.design")).toBe("studio@cornelian.design");
+  });
+
+  it("reports nothing rather than an address it cannot trust", () => {
+    expect(cleanEmail("someone@example.wobble")).toBeNull();
+    expect(cleanEmail("@example.com")).toBeNull();
+  });
+
+  it("does not strip digits from an address that is already correct", () => {
+    expect(cleanEmail("2024team@example.com")).toBe("2024team@example.com");
   });
 });

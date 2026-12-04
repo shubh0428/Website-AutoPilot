@@ -30,6 +30,38 @@ const PHONE_ONE = new RegExp(PHONE_RE.source);
 /** Any run of digits written like a phone number; used only to find a number we already know. */
 const PHONE_LIKE = /(?<![\w+])\+?\d(?:[\d \t()-]|\.(?=\d)){6,}\d(?!\w)/g;
 const EMAIL_RE = /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}\b/g;
+
+/** Endings a real address uses. Anything else at the end means the text ran into the next word. */
+const TLDS = new Set(
+  (
+    "com net org edu gov mil int io co ai app dev me tv cc xyz info biz online site store tech agency " +
+    "studio design email global in uk us ae de fr es it nl be ch at se no dk fi pl pt gr cz ro ie au " +
+    "nz ca mx br ar cl za ng ke eg sa qa kw bh om jp cn hk sg my th id ph vn kr tw il tr ru ua"
+  ).split(" "),
+);
+
+/**
+ * A trustworthy address, or null. Some pages put a phone number, an email and a city next to each other
+ * with nothing between them, and a plain match then swallows all three, for example a phone's last digits
+ * followed by the address followed by a city. An ending that is not a real one proves the text ran on, so
+ * the address is cut back to its real ending and the digits that belong to the phone are dropped. When the
+ * ending cannot be recognised at all, nothing is reported rather than a wrong address.
+ */
+export function cleanEmail(raw: string): string | null {
+  const at = raw.lastIndexOf("@");
+  if (at < 1) return null;
+  let local = raw.slice(0, at);
+  const labels = raw.slice(at + 1).split(".");
+  const end = labels[labels.length - 1]!.toLowerCase();
+  if (!TLDS.has(end)) {
+    const real = [...TLDS].filter((t) => end.startsWith(t)).sort((a, b) => b.length - a.length)[0];
+    if (!real) return null; // nothing recognisable: better to report no address than a wrong one
+    labels[labels.length - 1] = real;
+    local = local.replace(/^\d{2,}(?=[A-Za-z])/, ""); // digits that belonged to the phone number
+  }
+  if (!local || !/^[A-Za-z0-9._%+-]+$/.test(local)) return null;
+  return `${local}@${labels.join(".")}`.toLowerCase();
+}
 const STREET_RE =
   /(?:\b(?:street|st\.|road|rd\.|avenue|ave\.|lane|boulevard|blvd|building|tower|floor|suite|office|square|plaza|allee|platz)\b|\p{L}(?:gade|vej|strasse|straße|straat|gatan|veien)\b)/iu;
 const NOUNS =
@@ -60,7 +92,10 @@ export function extractFacts(text: string): FactCandidate[] {
     const written = m[0].trim().replace(/\s+/g, " ");
     if (written.replace(/\D/g, "").length >= 8) out.push({ key: "phone", value: written, text: m[0] });
   }
-  for (const m of text.matchAll(EMAIL_RE)) out.push({ key: "email", value: m[0].toLowerCase(), text: m[0] });
+  for (const m of text.matchAll(EMAIL_RE)) {
+    const email = cleanEmail(m[0]);
+    if (email) out.push({ key: "email", value: email, text: m[0] });
+  }
   for (const line of text.split(/\n/)) {
     const l = line.trim();
     if (l.length < 8 || l.length > 120 || !/\d/.test(l) || !STREET_RE.test(l)) continue;
@@ -100,9 +135,17 @@ export function parseLlmFacts(text: string): FactCandidate[] {
       (typeof v === "number" && Number.isFinite(v))
     ))
       continue;
+    const value = typeof v === "string" ? v.trim() : v;
+    // A model reading the same run on text can report the same glued address, so it is cleaned here too.
+    if (/email/i.test(r.key) && typeof value === "string") {
+      const email = cleanEmail(value);
+      if (!email) continue;
+      out.push({ key: r.key, value: email, text: email });
+      continue;
+    }
     out.push({
       key: r.key,
-      value: typeof v === "string" ? v.trim() : v,
+      value,
       text: typeof r.quote === "string" ? r.quote.slice(0, 200) : String(v),
     });
   }

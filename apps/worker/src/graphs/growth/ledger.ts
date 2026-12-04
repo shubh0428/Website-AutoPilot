@@ -137,12 +137,15 @@ async function extractFactsAndConflicts(ctx: JobContext): Promise<Record<string,
     .filter((f) => f.confirmed)
     .map((f) => ({ key: f.key as string, value: f.value }));
   const conflicts = findConflicts(observations, confirmed);
-  const { data: open } = await db
-    .from("fact_conflicts")
-    .select("id, key")
-    .eq("site_id", site.id)
-    .eq("status", "open");
-  const openByKey = new Map((open ?? []).map((c) => [c.key as string, c.id as string]));
+  // Every conflict ever raised for this site, not just the open ones. An owner who picks a value marks
+  // the conflict resolved; looking only at open ones used to insert a fresh copy on the next run, so the
+  // same question came back however often it was answered. A settled key is not asked again: the pages
+  // that still disagree are brought into line by the confirmed fact path below instead.
+  const { data: known } = await db.from("fact_conflicts").select("id, key, status").eq("site_id", site.id);
+  const openByKey = new Map(
+    (known ?? []).filter((c) => c.status === "open").map((c) => [c.key as string, c.id as string]),
+  );
+  const settledKeys = new Set((known ?? []).filter((c) => c.status !== "open").map((c) => c.key as string));
   let created = 0;
   for (const c of conflicts) {
     const id = openByKey.get(c.key);
@@ -150,6 +153,7 @@ async function extractFactsAndConflicts(ctx: JobContext): Promise<Record<string,
       await db.from("fact_conflicts").update({ values: c.values }).eq("id", id);
       continue;
     }
+    if (settledKeys.has(c.key)) continue; // answered once already; the same question is not asked again
     const { error } = await db
       .from("fact_conflicts")
       .insert({ site_id: site.id, key: c.key, values: c.values });
