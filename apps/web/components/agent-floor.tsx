@@ -13,6 +13,7 @@ import { ActivityStream } from "./activity-stream";
 import type { NarratorStatus } from "./console/narrate";
 import { PipelineStrip } from "./pipeline-strip";
 import type { DisplayState } from "./state-pill";
+import { attentionGroups } from "./attention";
 import { Button } from "./ui/button";
 import { useToast } from "./toast";
 import { cn } from "./ui/cn";
@@ -245,13 +246,9 @@ export function AgentFloor(props: AgentFloorProps) {
   }, [events]);
 
   const activeCount = AGENTS.filter((a) => BUSY.includes(displayState(a.name))).length;
-  const attention = [
-    { state: "waiting_approval", label: "waiting for you", dot: "bg-warn" },
-    { state: "blocked", label: "blocked", dot: "border border-muted" },
-    { state: "error", label: "with errors", dot: "bg-bad" },
-  ]
-    .map((a) => ({ ...a, count: AGENTS.filter((m) => displayState(m.name) === a.state).length }))
-    .filter((a) => a.count > 0);
+  const attention = attentionGroups(
+    AGENTS.map((a) => ({ state: displayState(a.name), blockedBy: statuses[a.name]?.blocked_by ?? null })),
+  );
 
   // Mobile: one list, agents that need attention or are busy first, then by most recent activity.
   const byActivity = useMemo(
