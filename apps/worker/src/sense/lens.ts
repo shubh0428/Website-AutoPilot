@@ -3,7 +3,7 @@
 // One browser per job; the caller closes it. Private paths are never opened, sensitive JSON is never stored.
 import { createHash } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
-import { chromium, type Browser, type Response as PwResponse } from "playwright";
+import { chromium, type Browser, type BrowserContext, type Response as PwResponse } from "playwright";
 import type { BotKey, CrawlPage, CrawlResult, OverlayInfo, PageCapture } from "@autopilot/core";
 import { BOT_BY_KEY, BOTS, FREE_SCAN_BOTS, HUMAN_USER_AGENT } from "@autopilot/core";
 import { extractPage, isPrivatePath, SENSITIVE_ENTITY_RE } from "@autopilot/rules";
@@ -104,22 +104,51 @@ export interface RenderOutput {
   networkHosts: string[];
 }
 
-/** One Chromium per job. Call close() in finally; the kill switch closes it too. */
-export class Renderer {
-  private browser: Promise<Browser> | null = null;
+/**
+ * One Chromium for the whole worker, not one per job. Launching Chromium costs about the same memory
+ * as keeping it, so a shared process keeps the peak flat however many jobs run, and skips the launch
+ * each time. Pages and contexts are still closed per job, which is what actually holds memory.
+ * close() releases this job's contexts; shutdownBrowser() ends the process when the worker stops.
+ */
+let sharedBrowser: Promise<Browser> | null = null;
 
-  private launch(signal: AbortSignal): Promise<Browser> {
-    this.browser ??= chromium.launch({ headless: true }).then((b) => {
-      signal.addEventListener("abort", () => void b.close().catch(() => undefined), { once: true });
-      return b;
-    });
-    return this.browser;
+async function sharedChromium(): Promise<Browser> {
+  const existing = sharedBrowser;
+  if (existing) {
+    const b = await existing.catch(() => null);
+    if (b?.isConnected()) return b;
+    sharedBrowser = null; // it crashed or was killed; start a fresh one
+  }
+  sharedBrowser ??= chromium.launch({ headless: true });
+  return sharedBrowser;
+}
+
+/** The shared browser if one is running, without starting one. Lets tests observe reuse. */
+export async function activeBrowser(): Promise<Browser | null> {
+  return sharedBrowser ? await sharedBrowser.catch(() => null) : null;
+}
+
+/** Ends the shared browser. Called when the worker shuts down or the kill switch fires. */
+export async function shutdownBrowser(): Promise<void> {
+  const b = sharedBrowser;
+  sharedBrowser = null;
+  if (b) await (await b.catch(() => null))?.close().catch(() => undefined);
+}
+
+export class Renderer {
+  private contexts = new Set<BrowserContext>();
+
+  private async launch(signal: AbortSignal): Promise<Browser> {
+    const b = await sharedChromium();
+    signal.addEventListener("abort", () => void this.close(), { once: true });
+    return b;
   }
 
+  /** Closes what this job opened. The browser itself stays up for the next job. */
   async close(): Promise<void> {
-    const b = this.browser;
-    this.browser = null;
-    if (b) await (await b.catch(() => null))?.close().catch(() => undefined);
+    const open = [...this.contexts];
+    this.contexts.clear();
+    await Promise.all(open.map((c) => c.close().catch(() => undefined)));
   }
 
   async render(url: string, opts: RenderOptions): Promise<RenderOutput> {
@@ -132,6 +161,7 @@ export class Renderer {
       viewport: VIEWPORT,
       ...(opts.headers && Object.keys(opts.headers).length ? { extraHTTPHeaders: opts.headers } : {}),
     });
+    this.contexts.add(context);
     try {
       const page = await context.newPage();
       // Scripts on the page may navigate anywhere; never let a document load from a private path.
@@ -225,6 +255,7 @@ export class Renderer {
       };
       return { capture, networkHosts: [...hosts] };
     } finally {
+      this.contexts.delete(context);
       await context.close().catch(() => undefined);
     }
   }

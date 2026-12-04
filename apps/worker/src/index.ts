@@ -2,6 +2,7 @@
 import { createServer } from "node:http";
 import { QUEUES, type QueueName } from "@autopilot/core";
 import { processRecord, readOne } from "./runtime/consumer";
+import { shutdownBrowser } from "./sense/lens";
 import { mockPlatform } from "./ship/platform";
 import { log } from "./runtime/log";
 import { sleep } from "./runtime/sleep";
@@ -58,6 +59,7 @@ async function main() {
     }
   }
   while (running > 0) await sleep(200);
+  await shutdownBrowser();
   process.exit(0);
 }
 
