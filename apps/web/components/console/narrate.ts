@@ -82,10 +82,15 @@ export function narrate(input: {
 
   let secondary: string;
   if (blocked) {
+    // "coding_agent" does not mean a missing connection: no automatic fix covers the case, so the
+    // honest sentence names a person, not a key the owner would then go hunting for.
     const label = connectorLabel(blocked.blockedBy) ?? blocked.blockedBy;
-    secondary = label
-      ? `${blocked.agent} is waiting for a connection to ${label}.`
-      : `${blocked.agent} is waiting for a connection before it can start.`;
+    secondary =
+      blocked.blockedBy === "coding_agent"
+        ? `${blocked.agent} cannot fix this one automatically, it needs a developer.`
+        : label
+          ? `${blocked.agent} is waiting for a connection to ${label}.`
+          : `${blocked.agent} is waiting for a connection before it can start.`;
   } else if (waiting) {
     secondary = `${waiting.agent} has a change waiting for your approval.`;
   } else if (failure) {

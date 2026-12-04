@@ -63,10 +63,17 @@ export const BLOCKERS: Record<
     screen: "connections",
   },
   anthropic: {
-    label: "the coding agent key",
-    unlocks: "fixes written and tested by the coding agent",
+    label: "an AI key",
+    unlocks: "writing and diagnosis by the thinking agents",
     screen: "settings",
     action: "Open settings",
+  },
+  // Not a missing key: no automatic fix covers this case, so a person has to make the change.
+  coding_agent: {
+    label: "a developer",
+    unlocks: "this change, once someone makes it by hand",
+    screen: "settings",
+    action: "See what is needed",
   },
   budget: {
     label: "more daily budget",

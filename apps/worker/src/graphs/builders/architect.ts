@@ -125,7 +125,7 @@ async function fromFacts(c: Ctx, facts: Fact[], brand: string): Promise<Record<s
         "Architect",
         "blocked",
         "New pages for this kind of site need the coding agent or a connected content database",
-        { blockedBy: "anthropic" },
+        { blockedBy: "coding_agent" },
       );
       return { blocked: "coding_agent" };
     }

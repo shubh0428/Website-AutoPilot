@@ -93,6 +93,16 @@ describe("narrate", () => {
     expect(n.secondary).toBe("Radar is waiting for a connection to Search Console.");
   });
 
+  it("says a developer is needed, not a missing key, when no automatic fix covers the case", () => {
+    const n = narrate({
+      rows: [row()],
+      statuses: [{ agent: "Gatekeeper", state: "blocked", task: null, blockedBy: "coding_agent" }],
+      now: NOW,
+    });
+    expect(n.secondary).toBe("Gatekeeper cannot fix this one automatically, it needs a developer.");
+    expect(n.secondary).not.toMatch(/Claude|connection/);
+  });
+
   it("then a change waiting for the owner", () => {
     const n = narrate({
       rows: [],

@@ -232,7 +232,8 @@ export async function fixGraph(ctx: JobContext): Promise<Record<string, unknown>
         if (err instanceof NeedsCodingAgentError) {
           await e.status(owner, "blocked", `This fix needs the coding agent: ${err.message}`, {
             // The rule is recorded so the next run picks a different problem instead of this one again.
-            blockedBy: "anthropic",
+            // Not a missing key: the template fixers cannot handle this case, so a developer is needed.
+            blockedBy: "coding_agent",
             payload: { needs_coding_agent: true, rule_id: issue.rule_id, issue_id: issue.id },
           });
           return { outcome: "needs_coding_agent" };
