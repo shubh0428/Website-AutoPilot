@@ -2,6 +2,9 @@ import { isAgentName } from "@autopilot/core";
 import { canAdmin, canApprove, requireSite } from "@/lib/auth";
 import { toMs } from "@/lib/format";
 import { supabaseServer } from "@/lib/supabase/server";
+import { clientAlerts } from "@/components/alerts/client-alerts";
+import { LiveAlerts } from "@/components/alerts/live-alerts";
+import type { AgentEventRow } from "@/lib/rows";
 import { KillSwitchBanner } from "@/components/kill-switch";
 import type { NotificationItem } from "@/components/notification-bell";
 import { SiteNav } from "@/components/site-nav";
@@ -32,9 +35,9 @@ export default async function SiteLayout({
       .from("agent_events")
       .select("id, agent, kind, message_plain, created_at, payload")
       .eq("site_id", siteId)
-      .in("kind", ["waiting_approval", "error"])
+      .in("kind", ["waiting_approval", "error", "finding", "published", "rolled_back"])
       .order("created_at", { ascending: false })
-      .limit(8),
+      .limit(20),
   ]);
 
   // Pending approvals come from the approvals table so decided ones drop off. Agent events add errors and
@@ -57,15 +60,35 @@ export default async function SiteLayout({
     }),
     ...(alerts ?? [])
       .filter((e) => isAgentName(e.agent))
-      .filter((e) => e.kind === "error" || !e.payload?.fix_id)
-      .map((e) => ({
-        id: e.id as string,
-        agent: e.agent,
-        kind: e.kind as NotificationItem["kind"],
-        message: e.message_plain as string,
-        createdAt: e.created_at as string,
-        href: e.kind === "error" ? `${basePath}/agents?agent=${e.agent}` : `${basePath}/approvals`,
-      })),
+      // An approval already listed above is not repeated here.
+      .filter((e) => e.kind !== "waiting_approval" || !e.payload?.fix_id)
+      .flatMap((e): NotificationItem[] => {
+        if (e.kind === "error")
+          return [
+            {
+              id: e.id as string,
+              agent: e.agent,
+              kind: "error" as const,
+              message: e.message_plain as string,
+              createdAt: e.created_at as string,
+              href: `${basePath}/agents?agent=${e.agent}`,
+            },
+          ];
+        // The same rules and wording the popups use, so the bell is the history of what popped up.
+        const [alert] = clientAlerts([e as unknown as AgentEventRow], basePath);
+        return alert
+          ? [
+              {
+                id: alert.id,
+                agent: e.agent,
+                kind: alert.kind,
+                message: alert.message,
+                createdAt: alert.createdAt,
+                href: alert.href,
+              },
+            ]
+          : [];
+      }),
   ]
     .sort((a, b) => toMs(b.createdAt) - toMs(a.createdAt))
     .slice(0, 10);
@@ -96,6 +119,9 @@ export default async function SiteLayout({
           <SiteNav basePath={basePath} pendingApprovals={pending ?? 0} />
         </div>
       </header>
+      {/* Popups for the few moments on this site worth interrupting someone for. Every site gets these;
+          nothing here is specific to one brand. */}
+      <LiveAlerts siteId={siteId} basePath={basePath} />
       {ctx.site.kill_switch ? (
         <KillSwitchBanner siteId={siteId} domain={ctx.site.domain} canAdmin={canAdmin(ctx.role)} />
       ) : null}
