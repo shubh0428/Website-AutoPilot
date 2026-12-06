@@ -263,10 +263,38 @@ export function containsValue(text: string, key: string, value: unknown): boolea
   return text.includes(s);
 }
 
+/** The words a line uses to label this fact, for example project_location: "project location", "location". */
+function labelsFor(key: string): string[] {
+  const words = key.split("_").filter(Boolean);
+  const out = new Set<string>([words.join(" ")]);
+  if (words.length > 1) out.add(words[words.length - 1]!);
+  return [...out].filter(Boolean);
+}
+
+/** True when this line actually states the fact, as in "- Location: Noida" or "Location = Noida". */
+function statesFact(line: string, key: string): boolean {
+  return labelsFor(key).some((label) =>
+    new RegExp(`(^|[-*\\s>|])${escapeRe(label)}s?\\s*[:=]`, "i").test(line),
+  );
+}
+
+/**
+ * Words a change invented by writing one next to itself, such as "Greater Greater Noida" or "NCR and
+ * NCR". A real page never says these, so a result that introduces one is thrown away rather than shown.
+ */
+export function introducesNonsense(before: string, after: string): boolean {
+  const doubled = /\b(\p{L}[\p{L}'-]*)(\s+(?:&|and|or)\s+|\s+)\1\b/giu;
+  const found = (s: string) => new Set((s.match(doubled) ?? []).map((m) => m.toLowerCase()));
+  const was = found(before);
+  return [...found(after)].some((m) => !was.has(m));
+}
+
 /**
  * Replace an old fact value with the new one in a source file (HTML or plain text). Phones match in any
  * format and in tel: links; numbers change only in text and script content, never in tag attributes such as
- * widths. Returns null when nothing changed.
+ * widths. Words are changed only on the line that states the fact, never everywhere they appear: replacing
+ * every "Noida" once turned a list of areas into "Greater Greater Noida" and moved the business.
+ * Returns null when nothing changed, when the file never states the fact, or when the result reads wrong.
  */
 export function replaceFactValue(
   content: string,
@@ -290,7 +318,11 @@ export function replaceFactValue(
       ? content.replace(/>([^<]*)</g, (_m, t: string) => `>${t.replace(re, to)}<`)
       : content.replace(re, to);
   } else {
-    out = content.split(from).join(to);
+    out = content
+      .split("\n")
+      .map((line) => (statesFact(line, key) && line.includes(from) ? line.split(from).join(to) : line))
+      .join("\n");
   }
-  return out === content ? null : out;
+  if (out === content) return null;
+  return introducesNonsense(content, out) ? null : out;
 }

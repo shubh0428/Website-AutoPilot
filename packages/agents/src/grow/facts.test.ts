@@ -6,6 +6,7 @@ import {
   factTier,
   findConflicts,
   parseLlmFacts,
+  introducesNonsense,
   replaceFactValue,
 } from "./facts";
 
@@ -123,5 +124,56 @@ describe("Addresses on pages that run words together", () => {
 
   it("does not strip digits from an address that is already correct", () => {
     expect(cleanEmail("2024team@example.com")).toBe("2024team@example.com");
+  });
+});
+
+describe("Changing a fact only where the page states it", () => {
+  // The real llms.txt that was corrupted on a live client site.
+  const LLMS = [
+    "# Cornelian Executive Interiors",
+    "",
+    "> Luxury interior design and build firm serving Noida and Delhi NCR.",
+    "",
+    "## Key facts",
+    "- Location: Noida, Delhi NCR, India",
+    "- Areas served: Noida, Greater Noida, Ghaziabad, Delhi, Gurugram, Faridabad",
+    "- [Home](https://example.com/): interior designers in Noida & NCR",
+  ].join("\n");
+
+  it("never writes Greater Greater Noida into a list of areas", () => {
+    const out = replaceFactValue(LLMS, "project_location", "Noida", "Greater Noida");
+    expect(out).not.toMatch(/Greater Greater/);
+    expect(out ?? LLMS).toContain("- Areas served: Noida, Greater Noida, Ghaziabad");
+  });
+
+  it("leaves the summary line and the link text alone", () => {
+    const out = replaceFactValue(LLMS, "project_location", "Noida", "Greater Noida") ?? LLMS;
+    expect(out).toContain("firm serving Noida and Delhi NCR");
+    expect(out).toContain("interior designers in Noida & NCR");
+  });
+
+  it("changes the value on the line that states the fact", () => {
+    const out = replaceFactValue("- Location: Noida, India", "location", "Noida", "Gurugram");
+    expect(out).toBe("- Location: Gurugram, India");
+  });
+
+  it("proposes nothing when the file never states that fact", () => {
+    const text = "We work across Noida and love it here in Noida.";
+    expect(replaceFactValue(text, "service_area", "Noida", "NCR")).toBeNull();
+  });
+
+  it("throws away a result that invents a doubled word", () => {
+    expect(
+      introducesNonsense("Areas: Noida, Greater Noida", "Areas: Greater Noida, Greater Greater Noida"),
+    ).toBe(true);
+    expect(introducesNonsense("designers in Noida & NCR", "designers in NCR & NCR")).toBe(true);
+    expect(introducesNonsense("Location: Noida", "Location: Gurugram")).toBe(false);
+  });
+
+  it("keeps a doubling the page already had", () => {
+    const had = "The the quick brown fox. Location: Noida";
+    expect(replaceFactValue(had, "location", "Noida", "Gurugram")).toBe(
+      "The the quick brown fox. Location: Gurugram",
+    );
   });
 });
