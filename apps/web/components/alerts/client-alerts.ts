@@ -34,6 +34,10 @@ const isAlertKind = (k: string): k is AlertKind => k in SHOWN;
 function isAboutOurOwnProduct(row: AgentEventRow): boolean {
   const payload = (row.payload ?? {}) as Record<string, unknown>;
   if (payload.internal === true || payload.audience === "staff") return true;
+  // The "Run test job" button makes a pretend finding to show the floor working. It belongs in the
+  // console, where the owner can see what they just started, but it is not a real problem on their
+  // site so it must never arrive as a popup saying one was found.
+  if (payload.demo === true) return true;
   // A row that names no site is platform wide work, not this client's site. A row that was simply read
   // without its site column is not treated as internal: silently hiding everything would be worse.
   return row.site_id === null || row.site_id === "";

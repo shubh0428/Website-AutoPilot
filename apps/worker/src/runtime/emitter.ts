@@ -11,6 +11,13 @@ export interface EmitOptions {
   fixedDelta?: number;
   lastChange?: { label: string; href?: string };
   blockedBy?: string;
+  /**
+   * Our own engineering, not an action on this client's site: work spanning every client, checks on our
+   * suppliers, demo runs. Global jobs are attached to one client's site so they have somewhere to run,
+   * which means without this flag our housekeeping appears on that client's dashboard. Flagged events
+   * are kept out of the popups and the Live Console. Default is false: an ordinary event is their work.
+   */
+  internal?: boolean;
 }
 
 const THOUGHT_MIN_INTERVAL_MS = 5000;
@@ -50,7 +57,7 @@ export class Emitter implements AgentReporter {
       _agent: agent,
       _kind: kind,
       _message: cardMessage(message),
-      _payload: opts.payload ?? {},
+      _payload: opts.internal ? { ...(opts.payload ?? {}), internal: true } : (opts.payload ?? {}),
       _state: opts.state ?? null,
       _progress: opts.progress ?? null,
       _task: opts.task ? cardMessage(opts.task) : null,

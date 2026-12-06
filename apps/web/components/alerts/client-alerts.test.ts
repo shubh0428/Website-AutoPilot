@@ -52,6 +52,15 @@ describe("What the client is interrupted for", () => {
     expect(clientAlerts(ours, BASE)).toEqual([]);
   });
 
+  it("never pops up the pretend finding from the test job button", () => {
+    const demo = row({
+      kind: "finding",
+      message_plain: "Test finding: this is a demo, nothing on your site changed",
+      payload: { demo: true },
+    });
+    expect(clientAlerts([demo], BASE)).toEqual([]);
+  });
+
   it("sends each popup to the screen that answers it", () => {
     const got = clientAlerts(
       [

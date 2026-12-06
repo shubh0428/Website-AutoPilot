@@ -118,7 +118,11 @@ export async function collectOutcomes(db: Db, now: Date = new Date()): Promise<O
 
 export async function learningJob(ctx: JobContext): Promise<Record<string, unknown>> {
   const { db, emitter: e } = ctx;
-  await e?.status("Strategist", "working", "Learning from results across all clients", { progress: 0.2 });
+  // Our own product improvement across every client, not work on this client's site.
+  await e?.status("Strategist", "working", "Learning from results across all clients", {
+    progress: 0.2,
+    internal: true,
+  });
   const rows = aggregatePlaybook(await collectOutcomes(db));
   const updatedAt = new Date().toISOString();
   for (let i = 0; i < rows.length; i += 500) {
@@ -136,6 +140,7 @@ export async function learningJob(ctx: JobContext): Promise<Record<string, unkno
       ? `Playbook updated: ${rows.length} patterns across ${niches} niches`
       : "No finished results to learn from yet",
     {
+      internal: true,
       payload: { phase: "done", capability: "C13", rows: rows.length },
     },
   );

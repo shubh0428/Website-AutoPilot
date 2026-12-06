@@ -21,10 +21,13 @@ export async function platformWatchGraph(ctx: JobContext): Promise<Record<string
   if (input.watch_ids?.length) q = q.in("id", input.watch_ids);
   const { data: rows, error } = await q;
   if (error) throw new Error(`platform_watch read failed: ${error.message}`);
+  // Watching our suppliers' documentation is our engineering, spanning every client, so it is not
+  // reported on the one client's dashboard this global job happens to be attached to.
   await e?.status(
     "Strategist",
     "working",
     `Checking ${rows?.length ?? 0} official Google and AI platform pages for changes`,
+    { internal: true },
   );
 
   const changed: { id: string; url: string; label: string; hash: string }[] = [];
@@ -84,7 +87,7 @@ export async function platformWatchGraph(ctx: JobContext): Promise<Record<string
     changed.length
       ? `${changed.length} platform page${changed.length === 1 ? "" : "s"} changed; ${rechecks} site re-check${rechecks === 1 ? "" : "s"} queued`
       : "No Google or AI platform changes today",
-    { payload: { phase: "done", failed } },
+    { internal: true, payload: { phase: "done", failed } },
   );
   return { checked: rows?.length ?? 0, changed: changed.map((c) => c.label), rechecks, failed };
 }
