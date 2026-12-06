@@ -8,6 +8,7 @@ import { ApprovalModePicker } from "@/components/settings/approval-mode";
 import { RuleTiers, type OverrideRow, type RuleRow } from "@/components/settings/rule-tiers";
 import { BudgetForm } from "@/components/settings/budget";
 import { AutoMerge } from "@/components/settings/auto-merge";
+import { PasswordSetting } from "@/components/settings/password";
 import { Team, type InviteRow, type MemberRow } from "@/components/settings/team";
 import { KillSwitch } from "@/components/settings/kill-switch";
 import { AuditFilters } from "@/components/settings/audit-filters";
@@ -23,6 +24,7 @@ const SECTIONS = [
   { id: "budget", label: "Budget" },
   { id: "auto-merge", label: "Auto merge" },
   { id: "team", label: "Team" },
+  { id: "password", label: "Your password" },
   { id: "kill-switch", label: "Kill switch" },
   { id: "audit", label: "Audit log" },
 ] as const;
@@ -217,6 +219,14 @@ export default async function SettingsPage({
               userId={ctx.userId}
               emails={emails}
             />
+          </Section>
+
+          <Section
+            id="password"
+            title="Your password"
+            plain="Sign in from any device without waiting for an email."
+          >
+            <PasswordSetting />
           </Section>
 
           <Section id="kill-switch" title="Kill switch" plain="Stop everything on this site with one button.">

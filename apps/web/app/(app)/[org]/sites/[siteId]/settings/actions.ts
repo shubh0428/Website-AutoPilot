@@ -186,3 +186,23 @@ export async function setKillSwitch(siteId: string, on: boolean, reason?: string
   revalidatePath("/[org]/sites/[siteId]", "layout");
   return { ok: true };
 }
+
+/**
+ * Sets or changes the signed in person's password. A password is the way in that always works: the
+ * emailed link is single use, expires, only opens in the browser that asked for it, and the mail service
+ * allows very few an hour. Nobody should be locked out of their own dashboard because of an inbox.
+ */
+export async function setPassword(password: string): Promise<ActionResult> {
+  if (typeof password !== "string" || password.length < 10)
+    return { ok: false, error: "Use at least 10 characters." };
+  const sb = await supabaseServer();
+  const { error } = await sb.auth.updateUser({ password });
+  if (error)
+    return {
+      ok: false,
+      error: error.message.toLowerCase().includes("weak")
+        ? "That password is too easy to guess. Try a longer one."
+        : "The password could not be saved. Sign in again and retry.",
+    };
+  return { ok: true };
+}
