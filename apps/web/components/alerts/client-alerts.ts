@@ -34,8 +34,9 @@ const isAlertKind = (k: string): k is AlertKind => k in SHOWN;
 function isAboutOurOwnProduct(row: AgentEventRow): boolean {
   const payload = (row.payload ?? {}) as Record<string, unknown>;
   if (payload.internal === true || payload.audience === "staff") return true;
-  // A row that names no site is platform wide work, not this client's site.
-  return !row.site_id;
+  // A row that names no site is platform wide work, not this client's site. A row that was simply read
+  // without its site column is not treated as internal: silently hiding everything would be worse.
+  return row.site_id === null || row.site_id === "";
 }
 
 /**

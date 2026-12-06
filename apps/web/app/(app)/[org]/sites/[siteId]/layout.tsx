@@ -33,7 +33,7 @@ export default async function SiteLayout({
       .limit(8),
     sb
       .from("agent_events")
-      .select("id, agent, kind, message_plain, created_at, payload")
+      .select("id, site_id, agent, kind, message_plain, created_at, payload")
       .eq("site_id", siteId)
       .in("kind", ["waiting_approval", "error", "finding", "published", "rolled_back"])
       .order("created_at", { ascending: false })
