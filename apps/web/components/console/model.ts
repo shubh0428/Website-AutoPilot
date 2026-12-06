@@ -233,9 +233,19 @@ export function mergeEvents(
   max: number,
 ): AgentEventRow[] {
   const seen = new Set(current.map((e) => e.id));
-  const fresh = incoming.filter((e) => e && !seen.has(e.id) && seen.add(e.id));
+  const fresh = incoming.filter((e) => e && !seen.has(e.id) && isClientVisible(e) && seen.add(e.id));
   if (!fresh.length) return current;
   return [...fresh, ...current].sort((a, b) => toMs(b.created_at) - toMs(a.created_at)).slice(0, max);
+}
+
+/**
+ * Work on Autopilot Core itself, never on this client's site. The console is read by clients, so our own
+ * maintenance stays out of it: a client should never read about a bug we fixed in our own product.
+ * Rows are marked by the worker; a row with no mark is ordinary work on their site and is shown.
+ */
+export function isClientVisible(event: AgentEventRow): boolean {
+  const payload = (event.payload ?? {}) as Record<string, unknown>;
+  return payload.internal !== true && payload.audience !== "staff";
 }
 
 /** The visible log as plain text, for the owner to paste into a support message. */

@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { RealtimeChannel, SupabaseClient } from "@supabase/supabase-js";
 import type { AgentEventRow } from "@/lib/rows";
-import { mergeEvents } from "./model";
+import { isClientVisible, mergeEvents } from "./model";
 
 export type ConnectionState = "connecting" | "live" | "offline";
 
@@ -27,7 +27,8 @@ export function useAgentEvents({
   max: number;
   enabled?: boolean;
 }): { events: AgentEventRow[]; live: ConnectionState } {
-  const [events, setEvents] = useState<AgentEventRow[]>(initial);
+  // The rows rendered on the server go through the same filter as the live ones.
+  const [events, setEvents] = useState<AgentEventRow[]>(() => initial.filter(isClientVisible));
   const [live, setLive] = useState<ConnectionState>("connecting");
   const buffer = useRef<AgentEventRow[]>([]);
 

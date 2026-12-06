@@ -10,6 +10,7 @@ import { toMs } from "@/lib/format";
 import type { AgentEventRow, AgentStatusRow } from "@/lib/rows";
 import { AgentCard } from "./agent-card";
 import { ActivityStream } from "./activity-stream";
+import { isClientVisible } from "./console/model";
 import type { NarratorStatus } from "./console/narrate";
 import { PipelineStrip } from "./pipeline-strip";
 import type { DisplayState } from "./state-pill";
@@ -85,7 +86,7 @@ export function AgentFloor(props: AgentFloorProps) {
   const [statuses, setStatuses] = useState<Record<string, AgentStatusRow>>(() =>
     Object.fromEntries(initialStatus.map((s) => [s.agent, s])),
   );
-  const [events, setEvents] = useState<AgentEventRow[]>(initialEvents);
+  const [events, setEvents] = useState<AgentEventRow[]>(() => initialEvents.filter(isClientVisible));
   const [doneUntil, setDoneUntil] = useState<Record<string, number>>({});
   const [beams, setBeams] = useState<Beam[]>([]);
   const [live, setLive] = useState<"connecting" | "live" | "offline">("connecting");
@@ -174,7 +175,9 @@ export function AgentFloor(props: AgentFloorProps) {
       if (!fresh.length) return;
       for (const e of fresh) seenEvents.current.add(e.id);
       setEvents((prev) =>
-        [...fresh, ...prev].sort((a, b) => toMs(b.created_at) - toMs(a.created_at)).slice(0, MAX_EVENTS),
+        [...fresh.filter(isClientVisible), ...prev]
+          .sort((a, b) => toMs(b.created_at) - toMs(a.created_at))
+          .slice(0, MAX_EVENTS),
       );
       const done: Record<string, number> = {};
       const newBeams: Beam[] = [];

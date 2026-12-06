@@ -9,6 +9,7 @@ import {
   parseToolCall,
   rowsToText,
   toConsoleRow,
+  isClientVisible,
 } from "./model";
 
 const AT = "2026-11-30T10:00:00+00:00";
@@ -239,5 +240,34 @@ describe("rowsToText", () => {
         "    <title>New</title>",
       ].join("\n"),
     );
+  });
+});
+
+describe("Work on Autopilot Core itself stays out of the console", () => {
+  const ev = (id: string, payload: Record<string, unknown>) =>
+    ({
+      id,
+      created_at: "2026-12-06T10:00:00Z",
+      site_id: "s1",
+      run_id: null,
+      agent: "Courier",
+      kind: "published",
+      message_plain: "x",
+      payload,
+    }) as never;
+
+  it("hides a row marked as our own maintenance", () => {
+    expect(isClientVisible(ev("a", { internal: true }))).toBe(false);
+    expect(isClientVisible(ev("b", { audience: "staff" }))).toBe(false);
+  });
+
+  it("shows ordinary work on the client's site", () => {
+    expect(isClientVisible(ev("c", {}))).toBe(true);
+    expect(isClientVisible(ev("d", { fix_id: "f1" }))).toBe(true);
+  });
+
+  it("keeps internal rows out when events are merged in", () => {
+    const merged = mergeEvents([], [ev("e", { internal: true }), ev("f", {})], 10);
+    expect(merged.map((m) => m.id)).toEqual(["f"]);
   });
 });
