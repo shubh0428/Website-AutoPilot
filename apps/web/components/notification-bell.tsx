@@ -10,13 +10,22 @@ import { cn } from "./ui/cn";
 export interface NotificationItem {
   id: string;
   agent: AgentName;
-  kind: "waiting_approval" | "error";
+  kind: "waiting_approval" | "error" | "finding" | "published" | "rolled_back";
   message: string;
   createdAt: string;
   href: string;
 }
 
-/** Latest approvals waiting and agent errors. A dot marks items newer than the last time the list was opened. */
+/** The heading above each row, and the colour it is written in. */
+const LABEL: Record<NotificationItem["kind"], { text: string; className: string }> = {
+  waiting_approval: { text: "Waiting for your approval", className: "text-warn" },
+  error: { text: "hit an error", className: "text-bad" },
+  finding: { text: "Found on your site", className: "text-muted" },
+  published: { text: "Now live on your site", className: "text-good" },
+  rolled_back: { text: "Undone on your site", className: "text-bad" },
+};
+
+/** Recent moments on this site, so someone who looked away can catch up. A dot marks new ones. */
 export function NotificationBell({ siteId, items }: { siteId: string; items: NotificationItem[] }) {
   const [open, setOpen] = useState(false);
   const [seenAt, setSeenAt] = useState<number | null>(null);
@@ -102,8 +111,8 @@ export function NotificationBell({ siteId, items }: { siteId: string; items: Not
                     <AgentGlyph name={n.agent} size={16} className="mt-0.5 shrink-0 text-muted" />
                     <span className="min-w-0 flex-1 text-[13px] leading-5">
                       <span className="flex items-baseline justify-between gap-2">
-                        <span className={cn("font-medium", n.kind === "error" ? "text-bad" : "text-warn")}>
-                          {n.kind === "error" ? `${n.agent} hit an error` : "Waiting for your approval"}
+                        <span className={cn("font-medium", LABEL[n.kind].className)}>
+                          {n.kind === "error" ? `${n.agent} ${LABEL.error.text}` : LABEL[n.kind].text}
                         </span>
                         <time
                           dateTime={n.createdAt}
