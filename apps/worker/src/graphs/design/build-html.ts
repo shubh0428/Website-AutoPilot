@@ -56,7 +56,7 @@ export const composerPrompt = (
         .join(", ")
     : "none recorded, so use neutrals only";
 
-  return `Redesign one page of a real website. Return JSON with two keys only: "html" and "css".
+  return `Redesign one page of a real website.
 
 THE BUSINESS
 Name: ${facts.businessName}
@@ -116,7 +116,15 @@ NEVER DO THESE, THEY ARE AUTOMATICALLY REJECTED
 ${(direction?.bannedTells ?? []).map((t) => `- ${t}`).join("\n")}
 
 Write in plain English for a business owner. Never use an em dash or an en dash.
-Return the JSON object only, with no commentary around it.`;
+
+HOW TO REPLY
+Return exactly two blocks and nothing else, no commentary, no code fences:
+
+<<<CSS>>>
+...the stylesheet...
+<<<HTML>>>
+...the body markup, without html, head or body tags...
+<<<END>>>`;
 };
 
 export interface BuiltPage {
@@ -124,14 +132,30 @@ export interface BuiltPage {
   css: string;
 }
 
-/** Reads the model's reply. A reply that is not usable raises, so the option is rejected, not shown. */
+/**
+ * Reads the model's reply.
+ *
+ * Deliberately not JSON. A full page of markup inside a JSON string has to be escaped perfectly over
+ * thousands of characters, and one truncated or unescaped quote loses the whole reply. Delimiters cost
+ * nothing to produce and survive a reply that was cut short: if the closing marker is missing we still
+ * have everything written up to that point.
+ */
 export const parseBuilt = (text: string): BuiltPage => {
-  const match = text.match(/\{[\s\S]*\}/);
-  if (!match) throw new Error("the model did not return a page");
-  const raw = JSON.parse(match[0]) as { html?: unknown; css?: unknown };
-  const html = typeof raw.html === "string" ? raw.html : "";
-  const css = typeof raw.css === "string" ? raw.css : "";
-  if (!html.trim()) throw new Error("the model returned no markup");
+  const cssStart = text.indexOf("<<<CSS>>>");
+  const htmlStart = text.indexOf("<<<HTML>>>");
+  if (cssStart === -1 || htmlStart === -1 || htmlStart < cssStart)
+    throw new Error("the model did not return a page in the format asked for");
+
+  const css = text.slice(cssStart + "<<<CSS>>>".length, htmlStart).trim();
+  const endIndex = text.indexOf("<<<END>>>", htmlStart);
+  const html = text
+    .slice(htmlStart + "<<<HTML>>>".length, endIndex === -1 ? undefined : endIndex)
+    .trim();
+
+  if (!html) throw new Error("the model returned no markup");
+  // A reply cut off mid tag would render as broken markup, so it is rejected rather than shown.
+  if (endIndex === -1 && !/<\/\w+>\s*$/.test(html))
+    throw new Error("the model's reply was cut off before the page was finished");
   return { html, css };
 };
 
@@ -161,9 +185,10 @@ export const buildOptionHtml = async (
     {
       system:
         "You are a senior design engineer. You rebuild real pages for real businesses. You never invent " +
-        "facts about a business. You never use an em dash or an en dash. You return JSON only.",
+        "facts about a business. You never use an em dash or an en dash. You reply with the two " +
+        "delimited blocks you are asked for and nothing else.",
       prompt: composerPrompt(context, option, patterns, facts),
-      maxTokens: 8000,
+      maxTokens: 16000,
     },
     ctx.signal,
   );

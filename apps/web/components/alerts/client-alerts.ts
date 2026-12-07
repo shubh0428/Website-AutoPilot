@@ -28,6 +28,14 @@ const SHOWN: Record<AlertKind, { tone: "default" | "error"; screen: string }> = 
 const isAlertKind = (k: string): k is AlertKind => k in SHOWN;
 
 /**
+ * The design team's agents. A finding from one of them is about how the site looks, so the popup has to
+ * open the Design tab: sending someone to the Issues tab to look for a new design would be a dead end.
+ */
+const DESIGN_AGENTS = new Set(["Muse", "Wayfinder", "Composer", "Animator", "Critic", "Guard", "Builder"]);
+
+const isDesignEvent = (row: AgentEventRow): boolean => DESIGN_AGENTS.has(String(row.agent ?? ""));
+
+/**
  * Work we did on Autopilot Core itself, never on the client's site. These rows exist because the same
  * event log records our own runs, and a client must never be told about a bug we fixed in our product.
  */
@@ -54,7 +62,8 @@ export function alertMessage(row: AgentEventRow): string {
   if (!text) return "";
   switch (row.kind) {
     case "finding":
-      return `Found on your site: ${text}`;
+      // A design finding already reads as a sentence about their site, so the label would fight it.
+      return isDesignEvent(row) ? text : `Found on your site: ${text}`;
     case "waiting_approval":
       // "Draft saved, waiting for your approval: Publish X" reads better as the thing itself.
       return `Ready for your approval: ${afterColon(text)}`;
@@ -90,7 +99,7 @@ export function clientAlerts(rows: AgentEventRow[], basePath: string): ClientAle
       kind,
       message,
       createdAt: String(row.created_at),
-      href: `${basePath}/${SHOWN[kind].screen}`,
+      href: `${basePath}/${isDesignEvent(row) && kind === "finding" ? "design" : SHOWN[kind].screen}`,
       tone: SHOWN[kind].tone,
     });
   }

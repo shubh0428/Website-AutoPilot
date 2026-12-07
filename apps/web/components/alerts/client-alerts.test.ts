@@ -120,3 +120,55 @@ describe("How each popup reads", () => {
     expect(clientAlerts([row({ kind: "finding", message_plain: "   " })], BASE)).toEqual([]);
   });
 });
+
+describe("Where a design popup sends someone", () => {
+
+  it("sends a design finding to the Design tab, not the Issues tab", () => {
+    const [alert] = clientAlerts(
+      [
+        row({
+          kind: "finding",
+          agent: "Composer",
+          message_plain: "Your home page has 3 new designs ready to look at.",
+        }),
+      ],
+      BASE,
+    );
+    expect(alert?.href).toBe(`${BASE}/design`);
+    // The design agents already write a full sentence, so the "Found on your site" label would fight it.
+    expect(alert?.message).toBe("Your home page has 3 new designs ready to look at.");
+  });
+
+  it("still sends an SEO finding to the Issues tab", () => {
+    const [alert] = clientAlerts(
+      [row({ kind: "finding", agent: "Doctor", message_plain: "A page answers 404" })],
+      BASE,
+    );
+    expect(alert?.href).toBe(`${BASE}/issues`);
+    expect(alert?.message).toBe("Found on your site: A page answers 404");
+  });
+
+  it("keeps a design approval going to the approvals screen", () => {
+    const [alert] = clientAlerts(
+      [row({ kind: "waiting_approval", agent: "Builder", message_plain: "Publish the new home page" })],
+      BASE,
+    );
+    expect(alert?.href).toBe(`${BASE}/approvals`);
+  });
+
+  it("never shows our own design pattern testing to a client", () => {
+    expect(
+      clientAlerts(
+        [
+          row({
+            kind: "finding",
+            agent: "Critic",
+            message_plain: "45 design patterns approved",
+            payload: { internal: true },
+          }),
+        ],
+        BASE,
+      ),
+    ).toEqual([]);
+  });
+});
