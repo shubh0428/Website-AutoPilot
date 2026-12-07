@@ -114,13 +114,21 @@ export const getDesignContext = async (
   pageType: PageTypeId,
   options: { industryId?: string; directionId?: string; includeCandidates?: boolean } = {},
 ): Promise<DesignContextResult> => {
+  // The industry may come from the caller, from the site's own niche, or from the brand kit the client
+  // confirmed. A site that has never been classified has no industry, and that is an error worth
+  // raising rather than quietly designing for the wrong trade.
   const { data: siteRow } = await db
     .from("sites")
-    .select("id, industry")
+    .select("id, niche, design_industry")
     .eq("id", siteId)
     .maybeSingle();
 
-  const industryId = options.industryId ?? ((siteRow?.industry as string) || "interior_design");
+  const industryId =
+    options.industryId ?? (siteRow?.design_industry as string) ?? (siteRow?.niche as string) ?? "";
+  if (!industryId)
+    throw new Error(
+      `site ${siteId} has no industry set, so no blueprint can be chosen. Confirm the industry first.`,
+    );
 
   const [industryRes, directionsRes, brandRes, feedbackRes] = await Promise.all([
     db.from("design_industries").select("*").eq("id", industryId).maybeSingle(),

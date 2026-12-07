@@ -1,0 +1,125 @@
+// The job that produces what a client actually looks at: three real options for one page, rendered,
+// screenshotted and stored, with the ones that failed recorded so we know why they were not shown.
+
+import type { PageTypeId } from "@autopilot/design-brain";
+import type { JobContext } from "../../runtime/context";
+import { sharedChromiumForDesign } from "./browser";
+import { buildOptionHtml, wrapPage, type PageFacts } from "./build-html";
+import { composeOptions } from "./composer";
+
+const READ_FACTS = `(() => {
+  const text = (el) => (el.textContent ?? "").trim();
+  return {
+    pageTitle: document.title,
+    headings: Array.from(document.querySelectorAll("h1, h2, h3")).map(text).filter(Boolean).slice(0, 25),
+    paragraphs: Array.from(document.querySelectorAll("p, li"))
+      .map(text)
+      .filter((t) => t.length > 30)
+      .slice(0, 40),
+    images: Array.from(document.querySelectorAll("img"))
+      .map((i) => ({ src: i.src, alt: i.getAttribute("alt") ?? "" }))
+      .filter((i) => i.src && !i.src.startsWith("data:"))
+      .slice(0, 20),
+    links: Array.from(document.querySelectorAll("a[href]"))
+      .map((a) => ({ href: a.getAttribute("href") ?? "", text: text(a) }))
+      .filter((l) => l.text && l.href && !l.href.startsWith("#"))
+      .slice(0, 30),
+  };
+})()`;
+
+/** Reads the real words and pictures off the page we are redesigning. Nothing is invented later. */
+export const readPageFacts = async (url: string, businessName: string): Promise<PageFacts> => {
+  const browser = await sharedChromiumForDesign();
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  try {
+    const page = await context.newPage();
+    await page.goto(url, { waitUntil: "domcontentloaded", timeout: 30_000 });
+    const facts = (await page.evaluate(READ_FACTS)) as Omit<PageFacts, "businessName">;
+    return { ...facts, businessName };
+  } finally {
+    await context.close();
+  }
+};
+
+export const composeGraph = async (ctx: JobContext): Promise<Record<string, unknown>> => {
+  const { db, site, emitter, msg, storage } = ctx;
+  if (!site) throw new Error("Composer needs a site");
+
+  const input = (msg.input ?? {}) as { pageType?: PageTypeId; path?: string; industryId?: string };
+  const pageType = input.pageType ?? "home";
+  const path = input.path ?? "/";
+  const url = new URL(path, site.url).toString();
+
+  await emitter?.status("Composer", "working", `Designing three versions of your ${pageType} page.`);
+
+  const facts = await readPageFacts(url, site.name);
+
+  const result = await composeOptions(
+    ctx,
+    { pageType, pageUrl: url, industryId: input.industryId },
+    async (context, option, patterns) => {
+      const built = await buildOptionHtml(ctx, context, option, patterns, facts);
+      return { html: wrapPage(built, facts.pageTitle), css: built.css };
+    },
+  );
+
+  // Store the screenshots, then the row that points at them, so a row never names a missing picture.
+  const stored: string[] = [];
+  for (const option of result.options) {
+    const base = `${site.id}/design/${pageType}/${option.label}-${Date.now()}`;
+    const desktop = option.screenshotDesktop
+      ? await storage.put("design", `${base}-desktop.png`, option.screenshotDesktop, "image/png")
+      : null;
+    const mobile = option.screenshotMobile
+      ? await storage.put("design", `${base}-mobile.png`, option.screenshotMobile, "image/png")
+      : null;
+    const preview = await storage.put("design", `${base}.html`, option.html, "text/html");
+
+    const { error } = await db.from("design_recommendations").insert({
+      site_id: site.id,
+      run_id: ctx.runId,
+      page_type: pageType,
+      page_url: url,
+      direction_id: option.directionId,
+      option_label: option.label,
+      preview_path: preview,
+      screenshot_desktop: desktop,
+      screenshot_mobile: mobile,
+      patterns_used: option.patternsUsed,
+      critic_scores: { ...option.verdict.scores, overall: option.verdict.overall },
+      ai_tells_found: option.verdict.tellsFound,
+      status: "shown",
+    });
+    if (error) throw new Error(`could not save a design option: ${error.message}`);
+    stored.push(option.label);
+  }
+
+  // Rejections are recorded too. A client never sees them, but we need to know what was refused.
+  for (const reject of result.rejected) {
+    await db.from("design_recommendations").insert({
+      site_id: site.id,
+      run_id: ctx.runId,
+      page_type: pageType,
+      page_url: url,
+      direction_id: "unknown",
+      option_label: reject.label,
+      critic_scores: {},
+      ai_tells_found: [],
+      guardrails: { rejectedBecause: reject.reasons },
+      status: "rejected_by_critic",
+    });
+  }
+
+  if (stored.length > 0)
+    await emitter?.emit(
+      "Composer",
+      "finding",
+      `Your ${pageType} page has ${stored.length} new design${stored.length === 1 ? "" : "s"} ready to look at.`,
+    );
+
+  return {
+    pageType,
+    shown: stored,
+    rejected: result.rejected.map((r) => ({ option: r.label, reasons: r.reasons })),
+  };
+};

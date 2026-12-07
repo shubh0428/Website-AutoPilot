@@ -14,6 +14,8 @@ import { buildersHandlers } from "../graphs/p7-builders";
 import { growthHandlers } from "../graphs/p7-growth";
 import { museGraph } from "../graphs/design/muse";
 import { curatorGraph } from "../graphs/design/curator";
+import { wayfinderGraph } from "../graphs/design/wayfinder";
+import { composeGraph } from "../graphs/design/compose-graph";
 
 const handlers: Partial<Record<JobType, JobHandler>> = {
   demo: demoGraph,
@@ -29,6 +31,8 @@ const handlers: Partial<Record<JobType, JobHandler>> = {
   deliver: deliverGraph,
   design_brand: museGraph,
   design_curate: curatorGraph,
+  design_audit: wayfinderGraph,
+  design_compose: composeGraph,
   ...triggersHandlers,
   ...buildersHandlers,
   ...growthHandlers,
