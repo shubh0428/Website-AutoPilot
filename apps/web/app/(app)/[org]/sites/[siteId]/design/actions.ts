@@ -46,6 +46,23 @@ export async function pickDesign(siteId: string, recommendationId: string): Prom
   if (error)
     return { ok: false, error: plainError(error.message, "Your choice could not be saved. Try again.") };
   if (!data?.length) return { ok: false, error: `That design could not be picked. ${ADMINS_ONLY}` };
+
+  // Builder turns the chosen design into a pull request with a preview, then asks for approval.
+  // Nothing goes live from here: the only thing that publishes it is the approval popup.
+  const { error: queueError } = await sb.rpc("request_job", {
+    _site: siteId,
+    _job_type: "design_build",
+    _input: { recommendationId },
+    _idempotency_key: `design-build-${recommendationId}`,
+  });
+  if (queueError)
+    return {
+      ok: false,
+      error: plainError(
+        queueError.message,
+        "Your choice was saved, but the design team could not be started. Try again shortly.",
+      ),
+    };
   revalidatePath(PAGE, "page");
   return { ok: true };
 }

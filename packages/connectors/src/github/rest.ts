@@ -167,6 +167,10 @@ export class GitHubRest implements GitHubApi {
   async updatePullRequestBody(ref: RepoRef, number: number, body: string) {
     await this.call("PATCH", `${this.r(ref)}/pulls/${number}`, { body });
   }
+  /** Closes a pull request without merging it. Used to clear up after a rehearsal. */
+  async closePullRequest(ref: RepoRef, number: number) {
+    await this.call("PATCH", `${this.r(ref)}/pulls/${number}`, { state: "closed" });
+  }
   async commentOnPullRequest(ref: RepoRef, number: number, body: string) {
     await this.call("POST", `${this.r(ref)}/issues/${number}/comments`, { body });
   }

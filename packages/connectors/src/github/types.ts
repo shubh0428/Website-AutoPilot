@@ -46,6 +46,8 @@ export interface GitHubApi {
   ): Promise<PullRequest>;
   getPullRequest(ref: RepoRef, number: number): Promise<PullRequest>;
   updatePullRequestBody(ref: RepoRef, number: number, body: string): Promise<void>;
+  /** Closes a pull request without merging it. Used to clear up after a rehearsal. */
+  closePullRequest(ref: RepoRef, number: number): Promise<void>;
   commentOnPullRequest(ref: RepoRef, number: number, body: string): Promise<void>;
   checks(ref: RepoRef, sha: string): Promise<CheckSummary>;
   /** Whether branch protection lets a merge happen right now (required checks and reviews). */

@@ -173,6 +173,10 @@ export class MockGitHub implements GitHubApi {
     const pr = this.prs.get(number);
     if (pr) pr.body = body;
   }
+  async closePullRequest(_ref: RepoRef, number: number) {
+    const pr = this.prs.get(number);
+    if (pr) pr.state = "closed";
+  }
   async commentOnPullRequest(_ref: RepoRef, number: number, body: string) {
     this.comments.push({ pr: number, body });
   }
