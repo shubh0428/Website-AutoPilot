@@ -30,6 +30,50 @@ const MOTION_BRIEF: Record<OptionLabel, string> = {
  * Builds the instruction for one option. Everything the design must obey is stated here, including the
  * exact sections and the words that must survive, so that nothing depends on the model remembering.
  */
+const luminance = (hex: string): number => {
+  const h = hex.replace("#", "");
+  const full =
+    h.length === 3
+      ? h
+          .split("")
+          .map((c) => c + c)
+          .join("")
+      : h.slice(0, 6);
+  const channels = [full.slice(0, 2), full.slice(2, 4), full.slice(4, 6)].map((pair) => {
+    const v = Number.parseInt(pair, 16) / 255;
+    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  }) as [number, number, number];
+  return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+};
+
+/** How far apart two colours are to the eye. 4.5 is the floor for body text. */
+export const contrastRatio = (a: string, b: string): number => {
+  const [la, lb] = [luminance(a), luminance(b)];
+  const [light, dark] = la > lb ? [la, lb] : [lb, la];
+  return (light + 0.05) / (dark + 0.05);
+};
+
+/**
+ * The colour pairs from this brand that actually pass, worked out here rather than left to the model.
+ *
+ * Every option was being rejected for contrast even after the rule was spelled out, because judging a
+ * ratio by eye is not something to ask of a writer. Giving it the pairs that pass turns a judgement
+ * call into a list to choose from.
+ */
+export const safePairs = (
+  colours: string[],
+): { background: string; text: string; ratio: number }[] => {
+  const palette = [...new Set([...colours, "#ffffff", "#000000"])];
+  const pairs: { background: string; text: string; ratio: number }[] = [];
+  for (const background of palette)
+    for (const text of palette) {
+      if (background === text) continue;
+      const ratio = contrastRatio(background, text);
+      if (ratio >= 4.5) pairs.push({ background, text, ratio: Math.round(ratio * 10) / 10 });
+    }
+  return pairs.sort((a, b) => b.ratio - a.ratio).slice(0, 12);
+};
+
 /**
  * The part of the instruction that is identical for every section of a page: the business, the style,
  * the brand, the client's real content and the rules. Sent as the system text and cached, so a nine
@@ -47,6 +91,11 @@ export const staticBrief = (
         .map(([name, value]) => `${name}: ${value}`)
         .join(", ")
     : "none recorded, so use neutrals only";
+
+  const pairs = safePairs(Object.values(kit?.colourTokens ?? {}));
+  const pairLines = pairs
+    .map((p) => `- text ${p.text} on background ${p.background} (contrast ${p.ratio} to 1)`)
+    .join("\n");
 
   return `You are a senior design engineer. You rebuild real pages for real businesses. You never invent
 facts about a business. You never use an em dash or an en dash. You reply with the two delimited blocks
@@ -103,10 +152,11 @@ RULES FOR EVERY SECTION
 ACCESSIBILITY, WHICH IS CHECKED AND WILL REJECT THE SECTION
 These are not suggestions. The section is run through an accessibility checker and anything serious
 sends it back.
-6. Contrast. Body text needs at least 4.5 to 1 against what is behind it, and large headings at least
-   3 to 1. On a light background use the darkest brand colour for text. Never put a pale tint on a
-   pale background, never grey on cream, and never the accent colour as body text on a light panel.
-   If in doubt use the darkest brand colour on the lightest, which always passes.
+6. Contrast. Use ONLY these combinations for text, which have been measured and pass. Any other pair
+   will be rejected. Do not guess at a new one.
+${pairLines || "- text #000000 on background #ffffff (contrast 21 to 1)"}
+   A tint of a background colour is fine as a panel, but the text on it must still be one of the colours
+   paired with that background above. Never put the accent colour on a light panel as body text.
 7. Anything that scrolls sideways, a carousel, a row of cards, any element with overflow set to auto or
    scroll, must be reachable by keyboard: give it tabindex="0" and an aria-label saying what it holds.
 8. If an element has an aria-label, that label must start with the words a person can actually see on

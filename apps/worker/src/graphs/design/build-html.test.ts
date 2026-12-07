@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseBuilt, sectionAsk, staticBrief, wrapPage } from "./build-html";
+import { contrastRatio, parseBuilt, safePairs, sectionAsk, staticBrief, wrapPage } from "./build-html";
 
 describe("reading the model's reply", () => {
   it("reads a well formed reply", () => {
@@ -180,5 +180,32 @@ describe("the short ask for one section", () => {
 
   it("stays short, because only this part is paid for on every section", () => {
     expect(sectionAsk(section, undefined, []).length).toBeLessThan(700);
+  });
+});
+
+describe("the colour pairs a design may use", () => {
+  it("measures contrast the way the accessibility checker does", () => {
+    // Black on white is the textbook maximum.
+    expect(Math.round(contrastRatio("#000000", "#ffffff"))).toBe(21);
+    expect(contrastRatio("#ffffff", "#ffffff")).toBe(1);
+  });
+
+  it("offers only pairs that pass the 4.5 to 1 floor", () => {
+    for (const pair of safePairs(["#39322d", "#d4632b", "#eee9e3"]))
+      expect(contrastRatio(pair.background, pair.text)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("keeps the brand's own dark on light pairing, which is the one a designer reaches for", () => {
+    const pairs = safePairs(["#39322d", "#eee9e3"]);
+    expect(pairs.some((p) => p.text === "#39322d" && p.background === "#eee9e3")).toBe(true);
+  });
+
+  it("never offers the warm accent on a cream panel, which is the pair that kept failing", () => {
+    const pairs = safePairs(["#39322d", "#d4632b", "#eee9e3"]);
+    expect(pairs.some((p) => p.text === "#d4632b" && p.background === "#eee9e3")).toBe(false);
+  });
+
+  it("always has something to offer, even for a brand with no colours recorded", () => {
+    expect(safePairs([]).length).toBeGreaterThan(0);
   });
 });
