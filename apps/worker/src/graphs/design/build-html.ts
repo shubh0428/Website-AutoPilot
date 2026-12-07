@@ -125,7 +125,15 @@ It needs: ${section.requiredContent}
 Must stay readable by a search engine: ${section.seoNotes}
 Pattern to follow: ${pattern ? `${pattern.name}. ${pattern.description} On a phone: ${pattern.mobileBehaviour}` : "a plain, sensible treatment"}
 ${section.order === 1 ? "This section carries the only h1 on the page, as real text." : "Use h2 or h3 here. Never a second h1."}
-${earlierSections.length ? `Already written above this one: ${earlierSections.join(", ")}. Do not repeat them.` : "This is the first section on the page."}`;
+${earlierSections.length ? `Already written above this one: ${earlierSections.join(", ")}. Do not repeat them.` : "This is the first section on the page."}
+
+Reply with exactly this, and nothing else, no commentary, no code fences:
+
+<<<CSS>>>
+...the CSS for this section only...
+<<<HTML>>>
+...the markup for this section only, one top level element...
+<<<END>>>`;
 
 export interface BuiltPage {
   html: string;
