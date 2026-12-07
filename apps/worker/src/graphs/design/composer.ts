@@ -11,6 +11,13 @@ import { sharedChromiumForDesign } from "./browser";
 import { scoreOption, type CriticVerdict } from "./critic";
 import { accessibilityProblems, readableText } from "./guard";
 
+/** What makes each option different, in the client's own terms. */
+export const OPTION_REASON: Record<OptionLabel, string> = {
+  calm: "The quietest of the three. Nothing moves, the photography carries it, and it loads fastest.",
+  lively: "A middle version. Sections ease into view as you scroll, without getting in the way of reading.",
+  bold: "The most confident. Larger type, stronger reveals, and more of the screen given to the work.",
+};
+
 /** The three options every page is offered as. The same page, at three levels of confidence. */
 export const OPTION_LABELS = ["calm", "lively", "bold"] as const;
 export type OptionLabel = (typeof OPTION_LABELS)[number];
@@ -24,6 +31,9 @@ export interface ComposedOption {
   css: string;
   patternsUsed: string[];
   directionId: string;
+  blueprintId: string | null;
+  /** The one line a client reads under the option, explaining what makes this one different. */
+  reason: string;
   verdict: CriticVerdict;
   screenshotDesktop: Buffer | null;
   screenshotMobile: Buffer | null;
@@ -168,6 +178,8 @@ export const composeOptions = async (
       css,
       patternsUsed: patterns.map((p) => p.patternId),
       directionId: direction.id,
+      blueprintId: context.blueprint?.id ?? null,
+      reason: `${direction.name}. ${OPTION_REASON[label]}`,
       verdict,
       screenshotDesktop: shots.desktop,
       screenshotMobile: shots.mobile,

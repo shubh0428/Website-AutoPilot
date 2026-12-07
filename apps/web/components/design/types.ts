@@ -37,6 +37,8 @@ export interface RecommendationRow {
   direction_id: string;
   blueprint_id: string | null;
   option_label: string;
+  /** One plain sentence from Composer saying what makes this option different from the other two. */
+  reason: string | null;
   preview_path: string | null;
   screenshot_desktop: string | null;
   screenshot_mobile: string | null;

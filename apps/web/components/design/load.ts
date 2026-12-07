@@ -15,7 +15,7 @@ import {
 } from "./types";
 
 const REC_COLUMNS =
-  "id, created_at, run_id, page_type, page_url, direction_id, blueprint_id, option_label, preview_path, screenshot_desktop, screenshot_mobile, patterns_used, critic_scores, ai_tells_found, guardrails, status";
+  "id, created_at, run_id, page_type, page_url, direction_id, blueprint_id, option_label, reason, preview_path, screenshot_desktop, screenshot_mobile, patterns_used, critic_scores, ai_tells_found, guardrails, status";
 
 const KIT_COLUMNS =
   "id, logo_paths, colour_tokens, fonts, tone_of_voice, imagery_rules, motion_level, dos, donts, approved, approved_at, updated_at";
@@ -168,9 +168,13 @@ export async function loadDesignTab(sb: SupabaseClient, siteId: string): Promise
         return {
           id: r.id,
           label: r.option_label as OptionLabel,
-          reason: direction
-            ? `${direction.name}: ${direction.summary}`
-            : "Built from your brand kit and the plan for this page.",
+          // Composer writes one line per option saying what makes it different. The style summary is
+          // only a fallback, and it reads the same for all three, so it explains nothing on its own.
+          reason:
+            r.reason ??
+            (direction
+              ? `${direction.name}: ${direction.summary}`
+              : "Built from your brand kit and the plan for this page."),
           desktopUrl: r.screenshot_desktop ? (signed[r.screenshot_desktop] ?? null) : null,
           mobileUrl: r.screenshot_mobile ? (signed[r.screenshot_mobile] ?? null) : null,
           previewUrl: r.preview_path ? (signed[r.preview_path] ?? null) : null,
