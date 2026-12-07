@@ -82,6 +82,19 @@ describe("findBrandBreaches", () => {
     expect(findBrandBreaches("a { color: #1f3d2b; }", kit)).toEqual([]);
   });
 
+  it("allows a lighter version of a brand colour, which is what a designer actually uses", () => {
+    // #e0753f is the brand accent #c08a3e lightened. Rejecting this threw away three good pages.
+    expect(findBrandBreaches("a { background: #e0753f; }", kit)).toEqual([]);
+  });
+
+  it("allows a warm off white, which is a tint and not a new colour", () => {
+    expect(findBrandBreaches(".panel { background: #d9d2c9; }", kit)).toEqual([]);
+  });
+
+  it("still catches a colour from outside the palette entirely", () => {
+    expect(findBrandBreaches("a { color: #3b82f6; }", kit).join(" ")).toContain("#3b82f6");
+  });
+
   it("catches a font that is not in the brand kit", () => {
     const breaches = findBrandBreaches('h1 { font-family: "Comic Sans MS", sans-serif; }', kit);
     expect(breaches.some((b) => b.includes("Comic Sans MS"))).toBe(true);

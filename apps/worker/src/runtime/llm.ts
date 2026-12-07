@@ -43,7 +43,15 @@ class AnthropicLLM implements LLM {
         // for all the world like the model refusing the prompt. "between_tools" is how this model is
         // told not to think ahead of its answer; "disabled" is rejected by the API.
         thinking: { type: "between_tools" },
-        system: `${req.system}\n\n${UNTRUSTED_RULE}`,
+        system: req.cacheSystem
+          ? [
+              {
+                type: "text" as const,
+                text: `${req.system}\n\n${UNTRUSTED_RULE}`,
+                cache_control: { type: "ephemeral" as const },
+              },
+            ]
+          : `${req.system}\n\n${UNTRUSTED_RULE}`,
         messages: [{ role: "user", content: req.prompt }],
       },
       { signal },
@@ -58,9 +66,19 @@ class AnthropicLLM implements LLM {
     const out: LLMResponse = {
       text: stripDashes(text),
       model: this.model,
-      tokensIn: res.usage.input_tokens,
+      tokensIn:
+        res.usage.input_tokens +
+        (res.usage.cache_creation_input_tokens ?? 0) +
+        (res.usage.cache_read_input_tokens ?? 0),
       tokensOut: res.usage.output_tokens,
-      costUsd: (res.usage.input_tokens * pin + res.usage.output_tokens * pout) / 1_000_000,
+      // Writing the cache costs a quarter more than normal input, reading it costs a tenth. Counting
+      // them at the full rate would make a cached run look more expensive than it is.
+      costUsd:
+        (res.usage.input_tokens * pin +
+          (res.usage.cache_creation_input_tokens ?? 0) * pin * 1.25 +
+          (res.usage.cache_read_input_tokens ?? 0) * pin * 0.1 +
+          res.usage.output_tokens * pout) /
+        1_000_000,
     };
     this.meter.add(out);
     return out;

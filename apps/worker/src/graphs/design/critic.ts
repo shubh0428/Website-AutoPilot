@@ -80,8 +80,7 @@ export const findAiTells = (html: string, css: string): string[] => {
   return [...new Set(found)];
 };
 
-/** White, black and true greys are structural, not brand decisions, so they never count as a breach. */
-const isNeutral = (hex: string): boolean => {
+const hex6 = (hex: string): [number, number, number] | null => {
   const h = hex.replace("#", "");
   const full =
     h.length === 3
@@ -90,13 +89,59 @@ const isNeutral = (hex: string): boolean => {
           .map((c) => c + c)
           .join("")
       : h.slice(0, 6);
-  if (full.length !== 6) return false;
-  const [r, g, b] = [full.slice(0, 2), full.slice(2, 4), full.slice(4, 6)].map((p) =>
-    Number.parseInt(p, 16),
-  );
-  if (r === undefined || g === undefined || b === undefined) return false;
-  // A true grey has no colour in it: all three channels within a hair of each other.
-  return Math.max(r, g, b) - Math.min(r, g, b) <= 8;
+  if (full.length !== 6 || !/^[0-9a-f]{6}$/i.test(full)) return null;
+  return [
+    Number.parseInt(full.slice(0, 2), 16),
+    Number.parseInt(full.slice(2, 4), 16),
+    Number.parseInt(full.slice(4, 6), 16),
+  ];
+};
+
+/** Hue in degrees and saturation as a fraction, which is how a designer thinks about a colour. */
+const hueSat = (rgb: [number, number, number]): { hue: number; sat: number } => {
+  const [r, g, b] = rgb.map((v) => v / 255) as [number, number, number];
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const delta = max - min;
+  const light = (max + min) / 2;
+  if (delta === 0) return { hue: 0, sat: 0 };
+  const sat = delta / (1 - Math.abs(2 * light - 1));
+  const hue =
+    max === r
+      ? 60 * (((g - b) / delta) % 6)
+      : max === g
+        ? 60 * ((b - r) / delta + 2)
+        : 60 * ((r - g) / delta + 4);
+  return { hue: (hue + 360) % 360, sat };
+};
+
+/** Colours with almost no colour in them are structure, not a brand decision. */
+const NEUTRAL_SATURATION = 0.12;
+/** How far round the colour wheel still counts as the same colour, lighter or darker. */
+const SAME_HUE_DEGREES = 20;
+
+/**
+ * Whether a colour belongs to the brand.
+ *
+ * Not an exact match. A designer builds a page from tints and shades of the brand colours, a paler
+ * cream for a panel, a lighter orange for a hover. Demanding the exact token would reject every
+ * competent design, which is what happened the first time this ran: three good pages were thrown away
+ * over a warm off white. What must not happen is a colour from outside the palette entirely.
+ */
+export const belongsToBrand = (colour: string, brand: string[]): boolean => {
+  const rgb = hex6(colour);
+  if (!rgb) return true;
+  if (brand.some((b) => b.toLowerCase() === colour.toLowerCase())) return true;
+  const { hue, sat } = hueSat(rgb);
+  if (sat < NEUTRAL_SATURATION) return true;
+  return brand.some((b) => {
+    const brgb = hex6(b);
+    if (!brgb) return false;
+    const other = hueSat(brgb);
+    if (other.sat < NEUTRAL_SATURATION) return false;
+    const apart = Math.abs(hue - other.hue);
+    return Math.min(apart, 360 - apart) <= SAME_HUE_DEGREES;
+  });
 };
 
 export const findBrandBreaches = (css: string, kit: BrandKit | null): string[] => {
@@ -107,9 +152,10 @@ export const findBrandBreaches = (css: string, kit: BrandKit | null): string[] =
     Object.values(kit.colourTokens).map((c) => c.toLowerCase().replace(/\s/g, "")),
   );
   if (allowed.size > 0) {
+    const brand = [...allowed];
     const used = [...css.matchAll(/#[0-9a-f]{3,8}\b/gi)].map((m) => m[0]);
     for (const colour of new Set(used))
-      if (!allowed.has(colour.toLowerCase()) && !isNeutral(colour))
+      if (!belongsToBrand(colour, brand))
         breaches.push(`Colour ${colour} is not in the brand kit`);
   }
 

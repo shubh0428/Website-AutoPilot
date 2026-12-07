@@ -364,6 +364,12 @@ export interface LLMRequest {
   system: string;
   prompt: string;
   maxTokens?: number;
+  /**
+   * Ask the provider to keep the system text between calls. Worth it when the same large brief is sent
+   * many times in a row, as it is when a page is built one section at a time: the brief is identical
+   * every time and only the section changes.
+   */
+  cacheSystem?: boolean;
 }
 
 export interface LLMResponse {

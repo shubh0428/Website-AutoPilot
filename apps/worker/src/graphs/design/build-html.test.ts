@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseBuilt, sectionPrompt, wrapPage } from "./build-html";
+import { parseBuilt, sectionAsk, staticBrief, wrapPage } from "./build-html";
 
 describe("reading the model's reply", () => {
   it("reads a well formed reply", () => {
@@ -69,7 +69,7 @@ describe("wrapping the page", () => {
   });
 });
 
-describe("the instruction given for one section", () => {
+describe("the brief that every section shares", () => {
   const context = {
     industry: {
       id: "interior_design",
@@ -100,7 +100,7 @@ describe("the instruction given for one section", () => {
     brandKit: {
       siteId: "s1",
       logoPaths: [],
-      colourTokens: { primary: "#39322d" },
+      colourTokens: { primary: "#39322d", accent: "#d4632b" },
       fonts: { heading: "Cormorant Garamond", body: "Plus Jakarta Sans" },
       toneOfVoice: "Warm and confident.",
       imageryRules: [],
@@ -122,6 +122,38 @@ describe("the instruction given for one section", () => {
     images: [],
     links: [],
   };
+  const brief = () =>
+    staticBrief(context as unknown as Parameters<typeof staticBrief>[0], "calm", facts);
+
+  it("states the brand it may not go outside", () => {
+    expect(brief()).toContain("#39322d");
+    expect(brief()).toContain("Cormorant Garamond");
+  });
+
+  it("allows lighter and darker versions, which is what a designer actually uses", () => {
+    expect(brief()).toContain("lighter and darker versions");
+  });
+
+  it("forbids inventing anything about the business", () => {
+    expect(brief()).toContain("Never invent a fact");
+  });
+
+  it("passes the client's real words through as untrusted data", () => {
+    expect(brief()).toContain("<untrusted");
+    expect(brief()).toContain("We design and build complete interiors.");
+  });
+
+  it("carries the banned giveaways from the chosen direction", () => {
+    expect(brief()).toContain("Purple to blue gradients");
+  });
+
+  it("carries the reply format, so each section does not have to restate it", () => {
+    expect(brief()).toContain("<<<CSS>>>");
+    expect(brief()).toContain("<<<END>>>");
+  });
+});
+
+describe("the short ask for one section", () => {
   const section = {
     order: 1,
     sectionType: "hero",
@@ -130,43 +162,23 @@ describe("the instruction given for one section", () => {
     seoNotes: "The single h1 lives here.",
   };
 
-  const prompt = (over: Partial<typeof section> = {}, earlier: string[] = []) =>
-    // The context type is structural; this is the shape getDesignContext returns.
-    sectionPrompt(
-      context as unknown as Parameters<typeof sectionPrompt>[0],
-      "calm",
-      { ...section, ...over },
-      "hero_image_statement",
-      facts,
-      earlier,
+  it("asks the first section for the only h1", () => {
+    expect(sectionAsk(section, undefined, [])).toContain("only h1");
+  });
+
+  it("tells a later section never to add a second h1", () => {
+    expect(sectionAsk({ ...section, order: 4, sectionType: "gallery" }, undefined, ["hero"])).toContain(
+      "Never a second h1",
     );
-
-  it("asks the first section for the only h1, and later sections never to add one", () => {
-    expect(prompt()).toContain("only h1");
-    expect(prompt({ order: 4, sectionType: "gallery" }, ["hero"])).toContain("Never a second h1");
-  });
-
-  it("states the brand it may not go outside", () => {
-    const p = prompt();
-    expect(p).toContain("#39322d");
-    expect(p).toContain("Cormorant Garamond");
-    expect(p).toContain("Plus Jakarta Sans");
-  });
-
-  it("forbids inventing anything about the business", () => {
-    expect(prompt()).toContain("Never invent a fact");
-  });
-
-  it("passes the client's real words through as untrusted data", () => {
-    expect(prompt()).toContain("<untrusted");
-    expect(prompt()).toContain("We design and build complete interiors.");
-  });
-
-  it("carries the banned giveaways from the chosen direction", () => {
-    expect(prompt()).toContain("Purple to blue gradients");
   });
 
   it("tells a later section what has already been written above it", () => {
-    expect(prompt({ order: 3 }, ["hero", "trust_bar"])).toContain("hero, trust_bar");
+    expect(sectionAsk({ ...section, order: 3 }, undefined, ["hero", "trust_bar"])).toContain(
+      "hero, trust_bar",
+    );
+  });
+
+  it("stays short, because only this part is paid for on every section", () => {
+    expect(sectionAsk(section, undefined, []).length).toBeLessThan(700);
   });
 });
