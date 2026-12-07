@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseBuilt, wrapPage } from "./build-html";
+import { parseBuilt, sectionPrompt, wrapPage } from "./build-html";
 
 describe("reading the model's reply", () => {
   it("reads a well formed reply", () => {
@@ -66,5 +66,107 @@ describe("wrapping the page", () => {
     expect(page).toContain('<meta name="viewport"');
     expect(page).toContain("<style>body{margin:0}</style>");
     expect(page).toContain("<title>Cornelian</title>");
+  });
+});
+
+describe("the instruction given for one section", () => {
+  const context = {
+    industry: {
+      id: "interior_design",
+      name: "Interior design and architecture",
+      subIndustries: [],
+      audience: "Homeowners planning a full fit out.",
+      buyingTrigger: "Handover of a new flat.",
+      trustSignals: ["Real finished project photos"],
+      bestDirections: ["calm_luxury"],
+    },
+    directions: [
+      {
+        direction: {
+          id: "calm_luxury",
+          name: "Calm Luxury",
+          summary: "Quiet confidence.",
+          typePairing: "One serif, one sans.",
+          colourApproach: "Near neutral.",
+          spacingDensity: "Generous.",
+          imageTreatment: "Real photography.",
+          dials: { variance: 3, motion: 2, density: 2 },
+          allowedPatternFamilies: [],
+          bannedTells: ["Purple to blue gradients"],
+        },
+        reason: "",
+      },
+    ],
+    brandKit: {
+      siteId: "s1",
+      logoPaths: [],
+      colourTokens: { primary: "#39322d" },
+      fonts: { heading: "Cormorant Garamond", body: "Plus Jakarta Sans" },
+      toneOfVoice: "Warm and confident.",
+      imageryRules: [],
+      motionLevel: 0 as const,
+      dos: [],
+      donts: [],
+      approved: true,
+    },
+    blueprint: null,
+    patterns: [],
+    bannedTells: [],
+    skillExcerpts: [],
+  };
+  const facts = {
+    businessName: "Cornelian Interiors",
+    pageTitle: "Cornelian Interiors",
+    headings: ["Interiors built around you"],
+    paragraphs: ["We design and build complete interiors."],
+    images: [],
+    links: [],
+  };
+  const section = {
+    order: 1,
+    sectionType: "hero",
+    copyGoal: "Say who this is for.",
+    requiredContent: "A real finished room.",
+    seoNotes: "The single h1 lives here.",
+  };
+
+  const prompt = (over: Partial<typeof section> = {}, earlier: string[] = []) =>
+    // The context type is structural; this is the shape getDesignContext returns.
+    sectionPrompt(
+      context as unknown as Parameters<typeof sectionPrompt>[0],
+      "calm",
+      { ...section, ...over },
+      "hero_image_statement",
+      facts,
+      earlier,
+    );
+
+  it("asks the first section for the only h1, and later sections never to add one", () => {
+    expect(prompt()).toContain("only h1");
+    expect(prompt({ order: 4, sectionType: "gallery" }, ["hero"])).toContain("Never a second h1");
+  });
+
+  it("states the brand it may not go outside", () => {
+    const p = prompt();
+    expect(p).toContain("#39322d");
+    expect(p).toContain("Cormorant Garamond");
+    expect(p).toContain("Plus Jakarta Sans");
+  });
+
+  it("forbids inventing anything about the business", () => {
+    expect(prompt()).toContain("Never invent a fact");
+  });
+
+  it("passes the client's real words through as untrusted data", () => {
+    expect(prompt()).toContain("<untrusted");
+    expect(prompt()).toContain("We design and build complete interiors.");
+  });
+
+  it("carries the banned giveaways from the chosen direction", () => {
+    expect(prompt()).toContain("Purple to blue gradients");
+  });
+
+  it("tells a later section what has already been written above it", () => {
+    expect(prompt({ order: 3 }, ["hero", "trust_bar"])).toContain("hero, trust_bar");
   });
 });

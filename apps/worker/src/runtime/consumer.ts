@@ -199,7 +199,13 @@ export async function processRecord(
     : null;
 
   const meter = new CostMeter();
-  const maxUsd = site ? Number(env.dailyBudgetDefault) : 1;
+  // What this one job may spend. A design job gets what is left of today's design cap, so a long page
+  // stops part way through rather than spending the whole day's allowance on a single option.
+  const maxUsd = !site
+    ? 1
+    : msg.job_type.startsWith("design_")
+      ? Math.max(0, env.designDailyCap - (await designSpentToday(site.id)))
+      : Number(env.dailyBudgetDefault);
   const ctx: JobContext = {
     db: client,
     msg,

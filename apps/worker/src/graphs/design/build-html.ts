@@ -30,25 +30,17 @@ const MOTION_BRIEF: Record<OptionLabel, string> = {
  * Builds the instruction for one option. Everything the design must obey is stated here, including the
  * exact sections and the words that must survive, so that nothing depends on the model remembering.
  */
-export const composerPrompt = (
+export const sectionPrompt = (
   context: DesignContextResult,
   option: OptionLabel,
-  patterns: { sectionType: string; patternId: string }[],
+  section: { order: number; sectionType: string; copyGoal: string; requiredContent: string; seoNotes: string },
+  patternId: string,
   facts: PageFacts,
+  earlierSections: string[],
 ): string => {
   const direction = context.directions[0]?.direction;
   const kit = context.brandKit;
-  const blueprint = context.blueprint;
-
-  const sectionLines = (blueprint?.sections ?? [])
-    .map((s) => {
-      const chosen = patterns.find((p) => p.sectionType === s.sectionType)?.patternId ?? "none";
-      return `${s.order}. ${s.sectionType} (pattern: ${chosen})
-   Goal: ${s.copyGoal}
-   Needs: ${s.requiredContent}
-   Must stay readable: ${s.seoNotes}`;
-    })
-    .join("\n");
+  const pattern = context.patterns.find((p) => p.id === patternId);
 
   const colours = kit
     ? Object.entries(kit.colourTokens)
@@ -56,7 +48,7 @@ export const composerPrompt = (
         .join(", ")
     : "none recorded, so use neutrals only";
 
-  return `Redesign one page of a real website.
+  return `Write ONE section of a redesigned page for a real business. Only this section.
 
 THE BUSINESS
 Name: ${facts.businessName}
@@ -82,35 +74,37 @@ Tone: ${kit?.toneOfVoice || "plain and direct"}
 Do: ${kit?.dos.join("; ") || "none recorded"}
 Do not: ${kit?.donts.join("; ") || "none recorded"}
 
-THE PAGE, IN THIS ORDER
-${sectionLines || "No blueprint found. Build a sensible page for this industry."}
+THE SECTION TO WRITE
+Number ${section.order} on the page: ${section.sectionType}
+Goal: ${section.copyGoal}
+It needs: ${section.requiredContent}
+Must stay readable by a search engine: ${section.seoNotes}
+Pattern to follow: ${pattern ? `${pattern.name}. ${pattern.description} On a phone: ${pattern.mobileBehaviour}` : "a plain, sensible treatment"}
+${earlierSections.length ? `Sections already written above this one: ${earlierSections.join(", ")}. Do not repeat them.` : "This is the first section on the page."}
 
 THE REAL CONTENT YOU MUST USE
-These are the real words and pictures from the existing page. Reuse them. You may reorder them and
-shorten them. You may NOT invent a fact, a number, a price, an award, a testimonial or a client name.
-If a section needs content that does not exist, leave a plainly worded placeholder saying what the
-business needs to supply.
+These are the real words and pictures from the existing page. Reuse them, reorder them, shorten them.
+Never invent a fact, a number, a price, an award, a testimonial or a client name. If this section needs
+content that does not exist, write a plain placeholder saying what the business needs to supply.
 
 Page title: ${facts.pageTitle}
 Headings:
-${untrusted("existing page headings", facts.headings.join("\n"), 3000)}
+${untrusted("existing page headings", facts.headings.join("\n"), 2000)}
 Paragraphs:
-${untrusted("existing page copy", facts.paragraphs.join("\n\n"), 8000)}
+${untrusted("existing page copy", facts.paragraphs.join("\n\n"), 5000)}
 Images (use these exact src values):
-${facts.images.map((i) => `${i.src} (alt: ${i.alt})`).join("\n").slice(0, 2000)}
+${facts.images.map((i) => `${i.src} (alt: ${i.alt})`).join("\n").slice(0, 1500)}
 Links (use these exact href values):
-${facts.links.map((l) => `${l.href} (${l.text})`).join("\n").slice(0, 2000)}
+${facts.links.map((l) => `${l.href} (${l.text})`).join("\n").slice(0, 1500)}
 
-RULES THAT DECIDE WHETHER THIS IS ACCEPTED
-1. Exactly one h1, as real text in the HTML.
-2. Every image has real alt text. Use width and height so the page does not jump while loading.
-3. All key text is real HTML text. Never inside canvas, an image or a background.
+RULES
+1. ${section.order === 1 ? "This section carries the only h1 on the page, as real text." : "Use h2 or h3 here. Never a second h1."}
+2. Every image has real alt text, and width and height so the page does not jump.
+3. All key text is real HTML text, never inside canvas, an image or a background.
 4. Only the brand colours above, plus white, black and true greys.
 5. Only the two brand fonts above, plus a generic fallback.
-6. Include a prefers-reduced-motion block that switches off every animation and transition.
-7. Work at 390, 768 and 1440 pixels wide. Nothing may overflow sideways.
-8. Self contained: one <style> worth of CSS in the "css" key, no external stylesheets, no script tags,
-   no web font imports beyond a standard system fallback stack.
+6. Scope every CSS rule to this section's own class so it cannot affect the rest of the page.
+7. No script tags, no external stylesheets, no web font imports.
 
 NEVER DO THESE, THEY ARE AUTOMATICALLY REJECTED
 ${(direction?.bannedTells ?? []).map((t) => `- ${t}`).join("\n")}
@@ -118,12 +112,12 @@ ${(direction?.bannedTells ?? []).map((t) => `- ${t}`).join("\n")}
 Write in plain English for a business owner. Never use an em dash or an en dash.
 
 HOW TO REPLY
-Return exactly two blocks and nothing else, no commentary, no code fences:
+Return exactly these blocks and nothing else, no commentary, no code fences:
 
 <<<CSS>>>
-...the stylesheet...
+...the CSS for this section only...
 <<<HTML>>>
-...the body markup, without html, head or body tags...
+...the markup for this section only, one top level element...
 <<<END>>>`;
 };
 
@@ -173,7 +167,22 @@ ${built.html}
 </body>
 </html>`;
 
-/** Asks the model for one option and returns the markup and the stylesheet. */
+/** The base every generated page sits on, so a section never has to restate it. */
+const BASE_CSS = `*,*::before,*::after{box-sizing:border-box}
+body{margin:0}
+img,svg,video{max-width:100%;height:auto;display:block}
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important;scroll-behavior:auto !important}
+}`;
+
+/**
+ * Builds one option a section at a time.
+ *
+ * Asking for a whole page in one reply failed every time: the markup ran past the token limit and was
+ * cut off mid tag, and each attempt cost over a pound before we found that out. A section is small
+ * enough to always finish, the cost is visible per section rather than per page, and a run can be
+ * stopped part way without throwing away everything already built.
+ */
 export const buildOptionHtml = async (
   ctx: JobContext,
   context: DesignContextResult,
@@ -181,16 +190,38 @@ export const buildOptionHtml = async (
   patterns: { sectionType: string; patternId: string }[],
   facts: PageFacts,
 ): Promise<BuiltPage> => {
-  const res = await ctx.llm.strong.complete(
-    {
-      system:
-        "You are a senior design engineer. You rebuild real pages for real businesses. You never invent " +
-        "facts about a business. You never use an em dash or an en dash. You reply with the two " +
-        "delimited blocks you are asked for and nothing else.",
-      prompt: composerPrompt(context, option, patterns, facts),
-      maxTokens: 16000,
-    },
-    ctx.signal,
-  );
-  return parseBuilt(res.text);
+  const sections = context.blueprint?.sections ?? [];
+  if (sections.length === 0) throw new Error("no blueprint, so there is no page to build");
+
+  const htmlParts: string[] = [];
+  const cssParts: string[] = [BASE_CSS];
+  const written: string[] = [];
+
+  for (const section of sections) {
+    // The budget is checked between sections, so a page that runs long stops with most of itself built
+    // rather than spending the whole daily cap on one option.
+    if (ctx.budget.spentUsd() >= ctx.budget.maxUsd)
+      throw new Error(
+        `stopped after ${written.length} of ${sections.length} sections: today's design budget is used up`,
+      );
+
+    const patternId = patterns.find((p) => p.sectionType === section.sectionType)?.patternId ?? "";
+    const res = await ctx.llm.strong.complete(
+      {
+        system:
+          "You are a senior design engineer. You rebuild real pages for real businesses. You never " +
+          "invent facts about a business. You never use an em dash or an en dash. You reply with the " +
+          "two delimited blocks you are asked for and nothing else.",
+        prompt: sectionPrompt(context, option, section, patternId, facts, written),
+        maxTokens: 3000,
+      },
+      ctx.signal,
+    );
+    const built = parseBuilt(res.text);
+    htmlParts.push(built.html);
+    cssParts.push(built.css);
+    written.push(section.sectionType);
+  }
+
+  return { html: htmlParts.join("\n"), css: cssParts.join("\n") };
 };
