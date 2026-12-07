@@ -51,7 +51,11 @@ export async function processRecord(
     return "dropped";
   }
   const msg = parsed.data;
-  const runId = msg.run_id ?? null;
+  // A job queued through the app carries the run it belongs to. A job queued straight onto the queue,
+  // by a script or an operator, does not, and every cost on it used to go unrecorded: the row was never
+  // written, so the money was spent and nothing showed it, and the daily budget gate under counted.
+  // The worker now opens its own run row in that case, so no job runs untracked.
+  let runId = msg.run_id ?? null;
   const handler = handlerFor(msg.job_type);
 
   const setRun = async (patch: Record<string, unknown>) => {
@@ -77,6 +81,33 @@ export async function processRecord(
       return "dropped";
     }
     site = siteFromRow(siteRow);
+    if (!runId) {
+      // A retry of the same message must land on the same run, not open a second one, so the key the
+      // job was queued with is looked up first. That is the same rule the app's own queueing uses.
+      const { data: existing } = await client
+        .from("agent_runs")
+        .select("id")
+        .eq("site_id", site.id)
+        .eq("idempotency_key", msg.idempotency_key)
+        .maybeSingle();
+      if (existing) runId = existing.id as string;
+      else {
+        const { data: opened, error } = await client
+          .from("agent_runs")
+          .insert({
+            site_id: site.id,
+            agent: "Conductor",
+            job_type: msg.job_type,
+            idempotency_key: msg.idempotency_key,
+            status: "queued",
+            input: msg.input ?? {},
+          })
+          .select("id")
+          .single();
+        if (error) log.warn("could not open a run row", { jobType: msg.job_type, error: error.message });
+        runId = opened?.id ?? null;
+      }
+    }
     emitter = new Emitter(client, site.id, runId);
     // Safety work (rollbacks, turning the edge layer off) is exactly what the kill switch asks for.
     const safety = msg.input.safety === true && msg.job_type === "rollback";
