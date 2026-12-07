@@ -100,6 +100,21 @@ RULES FOR EVERY SECTION
 4. Scope every CSS rule to the section's own class so it cannot affect the rest of the page.
 5. No script tags, no external stylesheets, no web font imports.
 
+ACCESSIBILITY, WHICH IS CHECKED AND WILL REJECT THE SECTION
+These are not suggestions. The section is run through an accessibility checker and anything serious
+sends it back.
+6. Contrast. Body text needs at least 4.5 to 1 against what is behind it, and large headings at least
+   3 to 1. On a light background use the darkest brand colour for text. Never put a pale tint on a
+   pale background, never grey on cream, and never the accent colour as body text on a light panel.
+   If in doubt use the darkest brand colour on the lightest, which always passes.
+7. Anything that scrolls sideways, a carousel, a row of cards, any element with overflow set to auto or
+   scroll, must be reachable by keyboard: give it tabindex="0" and an aria-label saying what it holds.
+8. If an element has an aria-label, that label must start with the words a person can actually see on
+   it. A button reading "Book a visit" may not be labelled "Contact us".
+9. Every control is a real button or a real link with real text in it. An icon on its own needs
+   visually hidden text.
+10. One landmark per section at most, and heading levels in order, never skipping a level.
+
 NEVER DO THESE, THEY ARE AUTOMATICALLY REJECTED
 ${(direction?.bannedTells ?? []).map((t) => `- ${t}`).join("\n")}
 
