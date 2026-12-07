@@ -52,7 +52,7 @@ class AnthropicLLM implements LLM {
               },
             ]
           : `${req.system}\n\n${UNTRUSTED_RULE}`,
-        messages: [{ role: "user", content: req.prompt }],
+        messages: [{ role: "user" as const, content: req.prompt }],
       },
       { signal },
     );
