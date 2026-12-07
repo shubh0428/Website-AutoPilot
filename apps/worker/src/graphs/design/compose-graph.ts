@@ -45,7 +45,13 @@ export const composeGraph = async (ctx: JobContext): Promise<Record<string, unkn
   const { db, site, emitter, msg, storage } = ctx;
   if (!site) throw new Error("Composer needs a site");
 
-  const input = (msg.input ?? {}) as { pageType?: PageTypeId; path?: string; industryId?: string };
+  const input = (msg.input ?? {}) as {
+    pageType?: PageTypeId;
+    path?: string;
+    industryId?: string;
+    /** Draft with the strong model instead, so two models can be compared on the same page. */
+    model?: "mid" | "strong";
+  };
   const pageType = input.pageType ?? "home";
   const path = input.path ?? "/";
   const url = new URL(path, site.url).toString();
@@ -58,7 +64,7 @@ export const composeGraph = async (ctx: JobContext): Promise<Record<string, unkn
     ctx,
     { pageType, pageUrl: url, industryId: input.industryId },
     async (context, option, patterns) => {
-      const built = await buildOptionHtml(ctx, context, option, patterns, facts);
+      const built = await buildOptionHtml(ctx, context, option, patterns, facts, input.model ?? "mid");
       return { html: wrapPage(built, facts.pageTitle), css: built.css };
     },
   );
@@ -88,6 +94,13 @@ export const composeGraph = async (ctx: JobContext): Promise<Record<string, unkn
       patterns_used: option.patternsUsed,
       critic_scores: { ...option.verdict.scores, overall: option.verdict.overall },
       ai_tells_found: option.verdict.tellsFound,
+      guardrails: {
+        costUsd: option.costUsd,
+        sections: option.sectionCount,
+        costPerSectionUsd: option.sectionCount
+          ? Number((option.costUsd / option.sectionCount).toFixed(4))
+          : 0,
+      },
       status: "shown",
     });
     if (error) throw new Error(`could not save a design option: ${error.message}`);
@@ -119,6 +132,8 @@ export const composeGraph = async (ctx: JobContext): Promise<Record<string, unkn
 
   return {
     pageType,
+    model: ctx.llm[input.model ?? "mid"].model,
+    costUsd: Number(ctx.meter.spent.toFixed(4)),
     shown: stored,
     rejected: result.rejected.map((r) => ({ option: r.label, reasons: r.reasons })),
   };

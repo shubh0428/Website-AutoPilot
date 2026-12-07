@@ -157,13 +157,23 @@ Every model call goes through the existing `spentToday` budget gate, plus a per 
 `DESIGN_DAILY_CAP_USD`, default 3. The large static Design Brain context uses prompt caching. Cost per
 agent run is logged the same way the SEO agents log it.
 
-Models, configurable by environment variable:
+Models reuse the worker's existing three, set by `MODEL_STRONG`, `MODEL_MID` and `MODEL_FAST`:
 
-| Variable | Default | Used by |
+| Setting | Default | Used by |
 |---|---|---|
-| `DESIGN_MODEL_HEAVY` | `claude-opus-5-5` | Composer, Critic |
-| `DESIGN_MODEL_CHAT` | `claude-sonnet-5-5` | Brief chat, Muse |
-| `DESIGN_MODEL_FAST` | `claude-haiku-5-5` | Classification and tagging |
+| `MODEL_STRONG` | `claude-opus-5-5` | Critic, and Composer only when asked for a comparison |
+| `MODEL_MID` | `claude-sonnet-5-5` | Composer and Animator, the brief chat, Muse |
+| `MODEL_FAST` | `claude-haiku-5-5` | Classification and tagging |
+
+Composer drafts on the mid model on purpose. One section is well scoped work, and the Critic, the
+guardrails and the vendored skills already catch weak output, so the strong model is spent on judgement
+rather than on every draft. That also keeps the regenerate loop affordable, which matters more than a
+small taste edge on a first attempt. A compose job may pass `"model": "strong"` to draft with the strong
+model instead, so the two can be compared on the same page.
+
+Composing is done one section at a time. A whole page in one reply runs past the token limit and is cut
+off mid tag, after the cost has already been paid. A section always finishes, the cost is visible per
+section, and a page that runs long stops with most of itself built.
 
 Memory: the worker runs with `WORKER_CONCURRENCY=1`, one shared Chromium, previews rendered one at a
 time, pages closed after use. If memory passes **6 GB** during the test lab or preview rendering, the run

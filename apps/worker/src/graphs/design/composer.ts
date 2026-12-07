@@ -27,6 +27,9 @@ export interface ComposedOption {
   verdict: CriticVerdict;
   screenshotDesktop: Buffer | null;
   screenshotMobile: Buffer | null;
+  /** What this one option cost to draft, so the daily cap can be set from real numbers. */
+  costUsd: number;
+  sectionCount: number;
 }
 
 export interface ComposeInput {
@@ -131,8 +134,10 @@ export const composeOptions = async (
   const rejected: { label: OptionLabel; reasons: string[] }[] = [];
 
   for (const label of OPTION_LABELS) {
+    const spentBefore = ctx.meter.spent;
     const patterns = choosePatterns(context, label);
     const { html, css } = await buildHtml(context, label, patterns);
+    const costUsd = Number((ctx.meter.spent - spentBefore).toFixed(4));
 
     const verdict = scoreOption(html, css, direction, context.brandKit);
     if (!verdict.passed) {
@@ -166,6 +171,8 @@ export const composeOptions = async (
       verdict,
       screenshotDesktop: shots.desktop,
       screenshotMobile: shots.mobile,
+      costUsd,
+      sectionCount: patterns.length,
     });
   }
 

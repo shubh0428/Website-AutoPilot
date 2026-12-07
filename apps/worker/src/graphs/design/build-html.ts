@@ -189,6 +189,13 @@ export const buildOptionHtml = async (
   option: OptionLabel,
   patterns: { sectionType: string; patternId: string }[],
   facts: PageFacts,
+  /**
+   * Which model drafts the sections. The mid model is the default: a single section is well scoped
+   * work, and the Critic, the guardrails and the vendored skills already catch weak output, so the
+   * strong model is spent on judgement rather than on every draft. That also keeps the regenerate loop
+   * affordable, which matters more than a small taste edge on a first attempt.
+   */
+  model: "mid" | "strong" = "mid",
 ): Promise<BuiltPage> => {
   const sections = context.blueprint?.sections ?? [];
   if (sections.length === 0) throw new Error("no blueprint, so there is no page to build");
@@ -206,7 +213,7 @@ export const buildOptionHtml = async (
       );
 
     const patternId = patterns.find((p) => p.sectionType === section.sectionType)?.patternId ?? "";
-    const res = await ctx.llm.strong.complete(
+    const res = await ctx.llm[model].complete(
       {
         system:
           "You are a senior design engineer. You rebuild real pages for real businesses. You never " +
