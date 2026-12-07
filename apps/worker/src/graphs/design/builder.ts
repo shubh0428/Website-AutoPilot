@@ -117,11 +117,24 @@ export const builderGraph = async (ctx: JobContext): Promise<Record<string, unkn
     whyPlain:
       "This is the design you picked, built as a page you can open. Merging it publishes that page " +
       "at /design-preview/. It does not change the page you have live today.",
+    // Every claim we show carries its evidence (AGENTS.md rule 8). Here that is the page this design
+    // replaces and the score the Critic gave it, both of which can be checked.
     evidence: {
-      kind: "design",
-      recommendationId: String(rec.id),
-      criticScore: (rec.critic_scores as Record<string, unknown>)?.overall ?? null,
-    } as never,
+      urls: [String(rec.page_url ?? site.url)],
+      screenshots: [rec.screenshot_desktop, rec.screenshot_mobile].filter(
+        (x): x is string => typeof x === "string",
+      ),
+      snippets: [
+        {
+          label: "Design option",
+          text: `${pageType}, ${label} version, built from the ${String(rec.direction_id)} style.`,
+        },
+      ],
+      numbers: {
+        criticScore: Number((rec.critic_scores as Record<string, unknown>)?.overall ?? 0),
+      },
+      verified: true,
+    },
     kind: "code",
     payload: {
       ruleId: "DESIGN",
