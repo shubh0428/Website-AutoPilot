@@ -20,15 +20,23 @@ import {
   previewHeaders,
 } from "../../ship/preview-access";
 
+// Waits for the browser to settle rather than sampling a fixed window. A page carrying one large
+// photograph can report its main paint well after two seconds, which read as "never appeared" and
+// failed a page that was in fact fast.
 const READ_VITALS_LIVE = `new Promise((resolve) => {
-  let lcp = null, cls = 0;
+  let lcp = null, cls = 0, quiet = null;
+  const done = () => resolve({ lcpMs: lcp, cls });
+  // Settle: finish once nothing has painted for a second, or after eight seconds whichever is first.
+  const restart = () => { if (quiet) clearTimeout(quiet); quiet = setTimeout(done, 1000); };
   new PerformanceObserver((list) => {
-    const e = list.getEntries(); const last = e[e.length - 1]; if (last) lcp = last.startTime;
+    const e = list.getEntries(); const last = e[e.length - 1];
+    if (last) { lcp = last.startTime; restart(); }
   }).observe({ type: "largest-contentful-paint", buffered: true });
   new PerformanceObserver((list) => {
     for (const entry of list.getEntries()) if (!entry.hadRecentInput) cls += entry.value;
   }).observe({ type: "layout-shift", buffered: true });
-  setTimeout(() => resolve({ lcpMs: lcp, cls }), 2500);
+  restart();
+  setTimeout(done, 8000);
 })`;
 
 /** Measures a page that is actually on the web, rather than markup we hold in memory. */
@@ -40,18 +48,28 @@ const measureLive = async (
   // would be taken against the login page, which is how a redesign came back as three words long.
   const headers = previewHeaders(url);
 
-  const vitals = await (async () => {
+  const readOnce = async (): Promise<{ lcpMs: number | null; cls: number | null }> => {
     const context = await browser.newContext({ ...MOBILE_PROFILE, extraHTTPHeaders: headers });
     try {
       const page = await context.newPage();
       const res = await page.goto(url, { waitUntil: "load", timeout: 45_000 });
       if (res && looksProtected(res.status(), res.headers()))
         throw new ProtectedPreviewError(PROTECTED_PREVIEW_MESSAGE);
+      // Pictures below the fold load lazily and can carry the main paint, so the page is scrolled
+      // once before measuring, the way a visitor would.
+      await page.evaluate(`window.scrollTo(0, document.body.scrollHeight)`);
+      await page.waitForTimeout(500);
+      await page.evaluate(`window.scrollTo(0, 0)`);
       return (await page.evaluate(READ_VITALS_LIVE)) as { lcpMs: number | null; cls: number | null };
     } finally {
       await context.close();
     }
-  })();
+  };
+
+  // One retry. A single unmeasurable reading is usually a cold preview, not a slow page, and failing
+  // a good design on a flaky measurement teaches people to ignore the check.
+  let vitals = await readOnce();
+  if (vitals.lcpMs === null) vitals = await readOnce();
 
   // The words a crawler sees, read from the served HTML with scripts off.
   // Redirects are followed: Vercel answers a clean url redirect for a .html path, which is not
@@ -271,6 +289,50 @@ export const builderGraph = async (ctx: JobContext): Promise<Record<string, unkn
       previewUrl,
       guardrails: report?.results ?? [],
       passed: report?.passed ?? null,
+    };
+  }
+
+  // A design that fails a guardrail is never put in front of the client. It goes back with the reason,
+  // which is the whole point of having the guardrails (docs/design-studio/DESIGN_STUDIO.md).
+  if (report && !report.passed) {
+    await db
+      .from("design_recommendations")
+      .update({
+        status: "not_quite",
+        guardrails: {
+          ...(rec.guardrails as Record<string, unknown>),
+          prUrl: pr.url,
+          prNumber: pr.number,
+          previewUrl,
+          passed: false,
+          checks: report.results,
+          sentBackBecause: report.failures,
+        },
+      })
+      .eq("id", rec.id);
+    // The reason lives with the design, which is where the next attempt reads it from.
+    await db.from("fixes").update({ status: "failed" }).eq("id", fixId);
+    await platform.github.commentOnPullRequest(
+      platform.repo,
+      pr.number,
+      `This design did not pass, so it is not being offered for approval.\n\n${report.failures
+        .map((f) => `- ${f}`)
+        .join("\n")}`,
+    );
+    await e.emit(
+      "Guard",
+      "error",
+      `The new ${pageType} design did not pass our checks, so it is being rebuilt. ${report.failures[0] ?? ""}`,
+      { state: "idle", payload: { fix_id: fixId, recommendation_id: rec.id } },
+    );
+    return {
+      fixId,
+      prUrl: pr.url,
+      prNumber: pr.number,
+      previewUrl,
+      guardrails: report.results,
+      passed: false,
+      sentBack: true,
     };
   }
 
