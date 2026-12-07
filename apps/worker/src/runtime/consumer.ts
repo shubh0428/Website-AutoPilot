@@ -90,6 +90,8 @@ export async function processRecord(
   }
 
   let site = null;
+  /** This site's own daily design ceiling, when it has set one. */
+  let siteDesignCap: number | null = null;
   let emitter: Emitter | null = null;
   if (msg.site_id) {
     const { data: siteRow } = await client.from("sites").select("*").eq("id", msg.site_id).maybeSingle();
@@ -155,7 +157,14 @@ export async function processRecord(
       await client.rpc("archive_job", { _queue: queue, _msg_id: rec.msg_id });
       return "dropped";
     }
-    if (msg.job_type.startsWith("design_") && (await designSpentToday(site.id)) >= env.designDailyCap) {
+    // The site's own limit wins, so it can be changed without a redeploy. The environment value is
+    // only the default for a site that has never had one set.
+    siteDesignCap =
+      siteRow.design_daily_cap_usd === null || siteRow.design_daily_cap_usd === undefined
+        ? null
+        : Number(siteRow.design_daily_cap_usd);
+    const designCap = siteDesignCap ?? env.designDailyCap;
+    if (msg.job_type.startsWith("design_") && (await designSpentToday(site.id)) >= designCap) {
       await emitter.status(
         "Composer",
         "blocked",
@@ -204,7 +213,7 @@ export async function processRecord(
   const maxUsd = !site
     ? 1
     : msg.job_type.startsWith("design_")
-      ? Math.max(0, env.designDailyCap - (await designSpentToday(site.id)))
+      ? Math.max(0, (siteDesignCap ?? env.designDailyCap) - (await designSpentToday(site.id)))
       : Number(env.dailyBudgetDefault);
   const ctx: JobContext = {
     db: client,
