@@ -1,0 +1,299 @@
+[
+  {
+    "id": "calm_luxury",
+    "name": "Calm Luxury",
+    "summary": "Quiet confidence. Space does the work, the photography carries the emotion, nothing shouts.",
+    "typePairing": "One serif for headings at generous size, one restrained sans for body. Never more than two families.",
+    "colourApproach": "A near neutral base, one warm accent drawn from the client's own material palette. Low saturation.",
+    "spacingDensity": "Generous. Large margins, few elements per screen, long vertical rhythm.",
+    "imageTreatment": "Full bleed photography, warm grade, no filters. Real spaces and real materials only.",
+    "dials": {
+      "variance": 3,
+      "motion": 2,
+      "density": 2
+    },
+    "allowedPatternFamilies": [
+      "fade_reveal",
+      "slow_parallax",
+      "image_first_grid",
+      "editorial_split"
+    ],
+    "bannedTells": [
+      "Purple to blue gradients, and gradient text on headings",
+      "Inter everywhere, or any single geometric sans used for both heading and body",
+      "Cards nested inside cards, each with its own border and shadow",
+      "Emoji used as bullet points or section icons",
+      "Generic stock copy such as Elevate your brand, Unlock your potential, Seamless experience",
+      "Stock photography of people in an office laughing at a laptop",
+      "Three feature cards of identical length with a rounded icon on top",
+      "Glassmorphism applied to everything regardless of what sits behind it",
+      "A hero that says nothing about what the business actually does",
+      "Soft shadows on every element, so nothing has real hierarchy",
+      "Centre aligned body text in long paragraphs",
+      "Rounded corners applied uniformly at 8 pixels to every element on the page",
+      "Loud accent colours",
+      "Fast or bouncy motion",
+      "Busy repeating patterns"
+    ]
+  },
+  {
+    "id": "editorial_minimal",
+    "name": "Editorial Minimal",
+    "summary": "Reads like a good magazine. Strong type hierarchy, generous white space, structure you can see.",
+    "typePairing": "A distinctive display face for headings against a plain, highly readable body face. Big size contrast.",
+    "colourApproach": "Black, white and one ink colour. Colour is used for emphasis, never decoration.",
+    "spacingDensity": "Tight and deliberate, built on a visible grid with clear column structure.",
+    "imageTreatment": "Considered crops, plenty of white around images, captions treated as part of the design.",
+    "dials": {
+      "variance": 4,
+      "motion": 2,
+      "density": 4
+    },
+    "allowedPatternFamilies": [
+      "editorial_split",
+      "text_reveal",
+      "asymmetric_grid",
+      "sticky_index"
+    ],
+    "bannedTells": [
+      "Purple to blue gradients, and gradient text on headings",
+      "Inter everywhere, or any single geometric sans used for both heading and body",
+      "Cards nested inside cards, each with its own border and shadow",
+      "Emoji used as bullet points or section icons",
+      "Generic stock copy such as Elevate your brand, Unlock your potential, Seamless experience",
+      "Stock photography of people in an office laughing at a laptop",
+      "Three feature cards of identical length with a rounded icon on top",
+      "Glassmorphism applied to everything regardless of what sits behind it",
+      "A hero that says nothing about what the business actually does",
+      "Soft shadows on every element, so nothing has real hierarchy",
+      "Centre aligned body text in long paragraphs",
+      "Rounded corners applied uniformly at 8 pixels to every element on the page",
+      "Decorative gradients",
+      "Drop shadows used for depth",
+      "Centre aligned long text"
+    ]
+  },
+  {
+    "id": "warm_hospitality",
+    "name": "Warm Hospitality",
+    "summary": "Feels like being welcomed in. Warm colour, human faces, food and places shown close up.",
+    "typePairing": "A friendly humanist sans or a soft serif for headings, highly readable body at comfortable size.",
+    "colourApproach": "Warm earth tones, cream and terracotta, with one appetising accent.",
+    "spacingDensity": "Comfortable, neither cramped nor cold. Rounded shapes used sparingly.",
+    "imageTreatment": "Close, warm, naturally lit photography of people, food and interiors.",
+    "dials": {
+      "variance": 5,
+      "motion": 4,
+      "density": 5
+    },
+    "allowedPatternFamilies": [
+      "fade_reveal",
+      "card_carousel",
+      "image_first_grid",
+      "sticky_cta"
+    ],
+    "bannedTells": [
+      "Purple to blue gradients, and gradient text on headings",
+      "Inter everywhere, or any single geometric sans used for both heading and body",
+      "Cards nested inside cards, each with its own border and shadow",
+      "Emoji used as bullet points or section icons",
+      "Generic stock copy such as Elevate your brand, Unlock your potential, Seamless experience",
+      "Stock photography of people in an office laughing at a laptop",
+      "Three feature cards of identical length with a rounded icon on top",
+      "Glassmorphism applied to everything regardless of what sits behind it",
+      "A hero that says nothing about what the business actually does",
+      "Soft shadows on every element, so nothing has real hierarchy",
+      "Centre aligned body text in long paragraphs",
+      "Rounded corners applied uniformly at 8 pixels to every element on the page",
+      "Cold blue greys",
+      "Clinical or corporate stock imagery",
+      "Harsh pure black backgrounds"
+    ]
+  },
+  {
+    "id": "bold_commerce",
+    "name": "Bold Commerce",
+    "summary": "Built to sell. Clear price, clear button, product above everything, no hesitation.",
+    "typePairing": "A heavy grotesque for headings, a compact readable sans for body and product detail.",
+    "colourApproach": "High contrast with one strong brand colour reserved for actions, so buttons are unmistakable.",
+    "spacingDensity": "Dense. More products per screen, tighter spacing, less decoration.",
+    "imageTreatment": "Product on plain backgrounds, consistent crops, real customer photography alongside.",
+    "dials": {
+      "variance": 4,
+      "motion": 5,
+      "density": 7
+    },
+    "allowedPatternFamilies": [
+      "sticky_cta",
+      "card_carousel",
+      "marquee",
+      "quick_add_grid"
+    ],
+    "bannedTells": [
+      "Purple to blue gradients, and gradient text on headings",
+      "Inter everywhere, or any single geometric sans used for both heading and body",
+      "Cards nested inside cards, each with its own border and shadow",
+      "Emoji used as bullet points or section icons",
+      "Generic stock copy such as Elevate your brand, Unlock your potential, Seamless experience",
+      "Stock photography of people in an office laughing at a laptop",
+      "Three feature cards of identical length with a rounded icon on top",
+      "Glassmorphism applied to everything regardless of what sits behind it",
+      "A hero that says nothing about what the business actually does",
+      "Soft shadows on every element, so nothing has real hierarchy",
+      "Centre aligned body text in long paragraphs",
+      "Rounded corners applied uniformly at 8 pixels to every element on the page",
+      "Decorative motion that delays a buy button",
+      "Hidden prices",
+      "Hero text over a busy product photo"
+    ]
+  },
+  {
+    "id": "trust_corporate",
+    "name": "Trust Corporate",
+    "summary": "Credible and calm. Credentials, process and proof arranged so nothing feels hidden.",
+    "typePairing": "A neutral professional sans throughout, with weight rather than family used for hierarchy.",
+    "colourApproach": "A conservative blue, green or charcoal base, one accent, generous use of plain white.",
+    "spacingDensity": "Structured and even, with predictable rhythm and clear section breaks.",
+    "imageTreatment": "Real people, real premises, real documents. Certification marks shown at readable size.",
+    "dials": {
+      "variance": 2,
+      "motion": 2,
+      "density": 5
+    },
+    "allowedPatternFamilies": [
+      "fade_reveal",
+      "stats_counter",
+      "process_timeline",
+      "accordion_faq"
+    ],
+    "bannedTells": [
+      "Purple to blue gradients, and gradient text on headings",
+      "Inter everywhere, or any single geometric sans used for both heading and body",
+      "Cards nested inside cards, each with its own border and shadow",
+      "Emoji used as bullet points or section icons",
+      "Generic stock copy such as Elevate your brand, Unlock your potential, Seamless experience",
+      "Stock photography of people in an office laughing at a laptop",
+      "Three feature cards of identical length with a rounded icon on top",
+      "Glassmorphism applied to everything regardless of what sits behind it",
+      "A hero that says nothing about what the business actually does",
+      "Soft shadows on every element, so nothing has real hierarchy",
+      "Centre aligned body text in long paragraphs",
+      "Rounded corners applied uniformly at 8 pixels to every element on the page",
+      "Playful or novelty type",
+      "Bold motion",
+      "Anything that looks like a sales funnel page"
+    ]
+  },
+  {
+    "id": "tech_precision",
+    "name": "Tech Precision",
+    "summary": "Exact and engineered. Monospace detail, fine lines, dark surfaces, the product shown working.",
+    "typePairing": "A precise sans for headings, a monospace face for code, data and specification detail.",
+    "colourApproach": "A dark neutral base with one luminous accent, used only for state and emphasis.",
+    "spacingDensity": "Tight and information dense, aligned to a strict grid with hairline rules.",
+    "imageTreatment": "Product screenshots and diagrams, never stock photography of people.",
+    "dials": {
+      "variance": 4,
+      "motion": 4,
+      "density": 7
+    },
+    "allowedPatternFamilies": [
+      "sticky_index",
+      "text_reveal",
+      "scroll_demo",
+      "diagram_reveal"
+    ],
+    "bannedTells": [
+      "Purple to blue gradients, and gradient text on headings",
+      "Inter everywhere, or any single geometric sans used for both heading and body",
+      "Cards nested inside cards, each with its own border and shadow",
+      "Emoji used as bullet points or section icons",
+      "Generic stock copy such as Elevate your brand, Unlock your potential, Seamless experience",
+      "Stock photography of people in an office laughing at a laptop",
+      "Three feature cards of identical length with a rounded icon on top",
+      "Glassmorphism applied to everything regardless of what sits behind it",
+      "A hero that says nothing about what the business actually does",
+      "Soft shadows on every element, so nothing has real hierarchy",
+      "Centre aligned body text in long paragraphs",
+      "Rounded corners applied uniformly at 8 pixels to every element on the page",
+      "Soft pastel palettes",
+      "Decorative illustration",
+      "Rounded friendly shapes"
+    ]
+  },
+  {
+    "id": "playful_brand",
+    "name": "Playful Brand",
+    "summary": "Full of character. Colour, movement and personality, while staying easy to use.",
+    "typePairing": "A characterful display face for headings paired with a plain, very readable body face.",
+    "colourApproach": "A bright multi colour palette drawn from the brand, used confidently and consistently.",
+    "spacingDensity": "Lively, with deliberate asymmetry and overlapping elements.",
+    "imageTreatment": "Bright, high energy photography and custom illustration, never generic clip art.",
+    "dials": {
+      "variance": 7,
+      "motion": 7,
+      "density": 5
+    },
+    "allowedPatternFamilies": [
+      "marquee",
+      "card_carousel",
+      "sticker_reveal",
+      "asymmetric_grid"
+    ],
+    "bannedTells": [
+      "Purple to blue gradients, and gradient text on headings",
+      "Inter everywhere, or any single geometric sans used for both heading and body",
+      "Cards nested inside cards, each with its own border and shadow",
+      "Emoji used as bullet points or section icons",
+      "Generic stock copy such as Elevate your brand, Unlock your potential, Seamless experience",
+      "Stock photography of people in an office laughing at a laptop",
+      "Three feature cards of identical length with a rounded icon on top",
+      "Glassmorphism applied to everything regardless of what sits behind it",
+      "A hero that says nothing about what the business actually does",
+      "Soft shadows on every element, so nothing has real hierarchy",
+      "Centre aligned body text in long paragraphs",
+      "Rounded corners applied uniformly at 8 pixels to every element on the page",
+      "Motion that cannot be turned off",
+      "Colour used without contrast checks",
+      "Novelty type in body text"
+    ]
+  },
+  {
+    "id": "cinematic_showcase",
+    "name": "Cinematic Showcase",
+    "summary": "The work fills the screen. Slow, deliberate movement, dark surrounds, photography as the subject.",
+    "typePairing": "A refined display face at large size for titles, minimal body text set small and precise.",
+    "colourApproach": "Dark, near black surrounds so imagery carries all the colour. One restrained accent.",
+    "spacingDensity": "Very generous. Often one idea per screen, with long scroll distance between them.",
+    "imageTreatment": "Large format photography and video, carefully graded, shown as large as the screen allows.",
+    "dials": {
+      "variance": 5,
+      "motion": 7,
+      "density": 2
+    },
+    "allowedPatternFamilies": [
+      "slow_parallax",
+      "pinned_heading",
+      "stacking_cards",
+      "focus_frame_slider",
+      "text_reveal"
+    ],
+    "bannedTells": [
+      "Purple to blue gradients, and gradient text on headings",
+      "Inter everywhere, or any single geometric sans used for both heading and body",
+      "Cards nested inside cards, each with its own border and shadow",
+      "Emoji used as bullet points or section icons",
+      "Generic stock copy such as Elevate your brand, Unlock your potential, Seamless experience",
+      "Stock photography of people in an office laughing at a laptop",
+      "Three feature cards of identical length with a rounded icon on top",
+      "Glassmorphism applied to everything regardless of what sits behind it",
+      "A hero that says nothing about what the business actually does",
+      "Soft shadows on every element, so nothing has real hierarchy",
+      "Centre aligned body text in long paragraphs",
+      "Rounded corners applied uniformly at 8 pixels to every element on the page",
+      "Text locked inside video with no HTML equivalent",
+      "Autoplaying sound",
+      "Motion with no reduced motion fallback"
+    ]
+  }
+]

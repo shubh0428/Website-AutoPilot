@@ -1,0 +1,82 @@
+[
+  {
+    "id": "home",
+    "name": "Home",
+    "purpose": "Say who you are, who you help and what to do next, in one screen."
+  },
+  {
+    "id": "about",
+    "name": "About",
+    "purpose": "Prove there are real people behind the business."
+  },
+  {
+    "id": "services_list",
+    "name": "Services list",
+    "purpose": "Show the full range so a visitor can find their need."
+  },
+  {
+    "id": "service_detail",
+    "name": "Service detail",
+    "purpose": "Explain one service well enough to prompt an enquiry."
+  },
+  {
+    "id": "products_list",
+    "name": "Products list",
+    "purpose": "Let a shopper browse, filter and compare quickly."
+  },
+  {
+    "id": "product_detail",
+    "name": "Product detail",
+    "purpose": "Give every fact needed to buy with confidence."
+  },
+  {
+    "id": "portfolio_list",
+    "name": "Portfolio or projects list",
+    "purpose": "Show the body of work and let people filter it."
+  },
+  {
+    "id": "project_detail",
+    "name": "Project detail",
+    "purpose": "Tell the story of one project with real photographs."
+  },
+  {
+    "id": "team",
+    "name": "Team",
+    "purpose": "Put faces and credentials to the promise."
+  },
+  {
+    "id": "contact",
+    "name": "Contact",
+    "purpose": "Make getting in touch effortless on any device."
+  },
+  {
+    "id": "blog_list",
+    "name": "Blog list",
+    "purpose": "Help people find the article that answers their question."
+  },
+  {
+    "id": "blog_post",
+    "name": "Blog post",
+    "purpose": "Answer one question thoroughly and readably."
+  },
+  {
+    "id": "pricing",
+    "name": "Pricing",
+    "purpose": "Remove the fear of asking what it costs."
+  },
+  {
+    "id": "careers",
+    "name": "Careers",
+    "purpose": "Attract the right people and show what it is like to work here."
+  },
+  {
+    "id": "faq",
+    "name": "FAQ",
+    "purpose": "Answer the objections that stop an enquiry."
+  },
+  {
+    "id": "campaign_landing",
+    "name": "Campaign landing page",
+    "purpose": "Convert one specific audience arriving from one specific advert."
+  }
+]

@@ -1,0 +1,2572 @@
+[
+  {
+    "id": "layered_parallax",
+    "name": "Layered parallax",
+    "sectionType": "hero",
+    "description": "Background, middle and foreground layers drift at different speeds as you scroll, so a scene gains depth.",
+    "source": "our own code, built on GSAP ScrollTrigger and Lenis",
+    "licence": "MIT",
+    "pinnedVersion": null,
+    "installMethod": "our_own",
+    "dependencies": [
+      "gsap",
+      "lenis"
+    ],
+    "weightKb": 18,
+    "motionLevel": 1,
+    "moodTags": [
+      "depth",
+      "atmospheric",
+      "cinematic"
+    ],
+    "industryFit": {
+      "interior_design": 4,
+      "real_estate": 4,
+      "hospitality": 5,
+      "events": 4,
+      "agency": 4,
+      "restaurant": 3
+    },
+    "reducedMotionFallback": "Layers lock into a single still image.",
+    "mobileBehaviour": "Layer count drops to two and drift distance halves.",
+    "previewImage": null,
+    "testLab": {
+      "lcpMs": null,
+      "cls": null,
+      "axeSerious": null,
+      "reducedMotionOk": null,
+      "viewportsOk": null,
+      "testedAt": null
+    },
+    "status": "candidate",
+    "statusReason": null,
+    "inspiration": "Described from firewatchgame.com, then rebuilt from licensed parts. No code, images or fonts taken."
+  },
+  {
+    "id": "pinned_heading",
+    "name": "Pinned heading",
+    "sectionType": "project_showcase",
+    "description": "A heading stays fixed while the content beside it scrolls past, so one idea anchors a long section.",
+    "source": "our own code, built on GSAP ScrollTrigger and Lenis",
+    "licence": "MIT",
+    "pinnedVersion": null,
+    "installMethod": "our_own",
+    "dependencies": [
+      "gsap",
+      "lenis"
+    ],
+    "weightKb": 12,
+    "motionLevel": 1,
+    "moodTags": [
+      "editorial",
+      "structured"
+    ],
+    "industryFit": {
+      "agency": 5,
+      "saas": 4,
+      "interior_design": 4,
+      "professional_services": 4,
+      "manufacturing": 3
+    },
+    "reducedMotionFallback": "The heading sits normally above the content.",
+    "mobileBehaviour": "Pinning is switched off and the heading scrolls with the content.",
+    "previewImage": null,
+    "testLab": {
+      "lcpMs": null,
+      "cls": null,
+      "axeSerious": null,
+      "reducedMotionOk": null,
+      "viewportsOk": null,
+      "testedAt": null
+    },
+    "status": "candidate",
+    "statusReason": null,
+    "inspiration": "Described from lenis.dev, then rebuilt from licensed parts. No code, images or fonts taken."
+  },
+  {
+    "id": "card_zoom_3d",
+    "name": "Card zoom in three dimensions",
+    "sectionType": "gallery",
+    "description": "A card tilts and grows towards you as it reaches the middle of the screen.",
+    "source": "our own code, built on GSAP ScrollTrigger and Lenis",
+    "licence": "MIT",
+    "pinnedVersion": null,
+    "installMethod": "our_own",
+    "dependencies": [
+      "gsap",
+      "lenis"
+    ],
+    "weightKb": 16,
+    "motionLevel": 2,
+    "moodTags": [
+      "bold",
+      "immersive"
+    ],
+    "industryFit": {
+      "agency": 5,
+      "d2c_fashion": 4,
+      "events": 4,
+      "automotive": 4,
+      "fitness": 3
+    },
+    "reducedMotionFallback": "Cards fade in flat with no tilt.",
+    "mobileBehaviour": "Tilt is removed, a gentle scale remains.",
+    "previewImage": null,
+    "testLab": {
+      "lcpMs": null,
+      "cls": null,
+      "axeSerious": null,
+      "reducedMotionOk": null,
+      "viewportsOk": null,
+      "testedAt": null
+    },
+    "status": "candidate",
+    "statusReason": null,
+    "inspiration": "Described from zentry.com, then rebuilt from licensed parts. No code, images or fonts taken."
+  },
+  {
+    "id": "text_reveal_lines",
+    "name": "Line by line text reveal",
+    "sectionType": "about_story",
+    "description": "Each line of a paragraph rises into place as it comes into view.",
+    "source": "our own code, built on GSAP ScrollTrigger and Lenis",
+    "licence": "MIT",
+    "pinnedVersion": null,
+    "installMethod": "our_own",
+    "dependencies": [
+      "gsap",
+      "lenis"
+    ],
+    "weightKb": 10,
+    "motionLevel": 1,
+    "moodTags": [
+      "editorial",
+      "refined"
+    ],
+    "industryFit": {
+      "agency": 5,
+      "interior_design": 4,
+      "jewellery": 4,
+      "professional_services": 4,
+      "saas": 4,
+      "hospitality": 4
+    },
+    "reducedMotionFallback": "The whole paragraph is visible immediately.",
+    "mobileBehaviour": "Lines reveal in groups to keep it quick.",
+    "previewImage": null,
+    "testLab": {
+      "lcpMs": null,
+      "cls": null,
+      "axeSerious": null,
+      "reducedMotionOk": null,
+      "viewportsOk": null,
+      "testedAt": null
+    },
+    "status": "candidate",
+    "statusReason": null,
+    "inspiration": "Described from lusion.co, then rebuilt from licensed parts. No code, images or fonts taken."
+  },
+  {
+    "id": "sideways_text",
+    "name": "Sideways scrolling text",
+    "sectionType": "trust_bar",
+    "description": "A row of words moves sideways as you scroll down, used for a statement or a client list.",
+    "source": "our own code, built on GSAP ScrollTrigger and Lenis",
+    "licence": "MIT",
+    "pinnedVersion": null,
+    "installMethod": "our_own",
+    "dependencies": [
+      "gsap",
+      "lenis"
+    ],
+    "weightKb": 9,
+    "motionLevel": 1,
+    "moodTags": [
+      "kinetic",
+      "confident"
+    ],
+    "industryFit": {
+      "agency": 5,
+      "d2c_fashion": 4,
+      "events": 3,
+      "fitness": 3,
+      "saas": 3
+    },
+    "reducedMotionFallback": "The words sit in a static row, wrapping if needed.",
+    "mobileBehaviour": "Speed is reduced and the row is shortened.",
+    "previewImage": null,
+    "testLab": {
+      "lcpMs": null,
+      "cls": null,
+      "axeSerious": null,
+      "reducedMotionOk": null,
+      "viewportsOk": null,
+      "testedAt": null
+    },
+    "status": "candidate",
+    "statusReason": null,
+    "inspiration": "Described from gsap.com, then rebuilt from licensed parts. No code, images or fonts taken."
+  },
+  {
+    "id": "card_arc_carousel",
+    "name": "Card arc carousel",
+    "sectionType": "collections",
+    "description": "Cards travel along a gentle arc, the middle one largest, like turning items in your hand.",
+    "source": "our own code, built on GSAP ScrollTrigger and Lenis",
+    "licence": "MIT",
+    "pinnedVersion": null,
+    "installMethod": "our_own",
+    "dependencies": [
+      "gsap",
+      "lenis"
+    ],
+    "weightKb": 14,
+    "motionLevel": 2,
+    "moodTags": [
+      "tactile",
+      "premium"
+    ],
+    "industryFit": {
+      "jewellery": 5,
+      "d2c_fashion": 4,
+      "interior_design": 4,
+      "automotive": 4,
+      "d2c_beauty": 4
+    },
+    "reducedMotionFallback": "Cards become a plain horizontal row.",
+    "mobileBehaviour": "The arc flattens to a swipeable row of one and a half cards.",
+    "previewImage": null,
+    "testLab": {
+      "lcpMs": null,
+      "cls": null,
+      "axeSerious": null,
+      "reducedMotionOk": null,
+      "viewportsOk": null,
+      "testedAt": null
+    },
+    "status": "candidate",
+    "statusReason": null,
+    "inspiration": "Described from osmo.supply, then rebuilt from licensed parts. No code, images or fonts taken."
+  },
+  {
+    "id": "fixed_3d_model",
+    "name": "Fixed three dimensional model",
+    "sectionType": "featured_products",
+    "description": "A product model stays in place and rotates as the page scrolls past it.",
+    "source": "our own code, built on GSAP ScrollTrigger and Lenis",
+    "licence": "MIT",
+    "pinnedVersion": null,
+    "installMethod": "our_own",
+    "dependencies": [
+      "gsap",
+      "lenis"
+    ],
+    "weightKb": 120,
+    "motionLevel": 2,
+    "moodTags": [
+      "technical",
+      "premium"
+    ],
+    "industryFit": {
+      "electronics": 5,
+      "automotive": 5,
+      "jewellery": 4,
+      "manufacturing": 4,
+      "saas": 3
+    },
+    "reducedMotionFallback": "A still render of the model is shown instead.",
+    "mobileBehaviour": "Replaced by a sequence of still images to protect data and battery.",
+    "previewImage": null,
+    "testLab": {
+      "lcpMs": null,
+      "cls": null,
+      "axeSerious": null,
+      "reducedMotionOk": null,
+      "viewportsOk": null,
+      "testedAt": null
+    },
+    "status": "candidate",
+    "statusReason": null,
+    "inspiration": "Described from dogstudio.co, then rebuilt from licensed parts. No code, images or fonts taken."
+  },
+  {
+    "id": "stacking_cards",
+    "name": "Stacking cards",
+    "sectionType": "process_steps",
+    "description": "Cards stack on top of one another as you scroll, each covering the last.",
+    "source": "our own code, built on GSAP ScrollTrigger and Lenis",
+    "licence": "MIT",
+    "pinnedVersion": null,
+    "installMethod": "our_own",
+    "dependencies": [
+      "gsap",
+      "lenis"
+    ],
+    "weightKb": 11,
+    "motionLevel": 1,
+    "moodTags": [
+      "structured",
+      "playful"
+    ],
+    "industryFit": {
+      "saas": 5,
+      "agency": 4,
+      "education": 4,
+      "professional_services": 4,
+      "healthcare": 3
+    },
+    "reducedMotionFallback": "Cards appear as a simple vertical list.",
+    "mobileBehaviour": "Stacking is kept but the offset is reduced.",
+    "previewImage": null,
+    "testLab": {
+      "lcpMs": null,
+      "cls": null,
+      "axeSerious": null,
+      "reducedMotionOk": null,
+      "viewportsOk": null,
+      "testedAt": null
+    },
+    "status": "candidate",
+    "statusReason": null,
+    "inspiration": "Described from cuberto.com, then rebuilt from licensed parts. No code, images or fonts taken."
+  },
+  {
+    "id": "focus_frame_slider",
+    "name": "Focus frame slider",
+    "sectionType": "gallery",
+    "description": "Images pass through a fixed frame, so attention stays in one place while the work changes.",
+    "source": "our own code, built on GSAP ScrollTrigger and Lenis",
+    "licence": "MIT",
+    "pinnedVersion": null,
+    "installMethod": "our_own",
+    "dependencies": [
+      "gsap",
+      "lenis"
+    ],
+    "weightKb": 13,
+    "motionLevel": 2,
+    "moodTags": [
+      "cinematic",
+      "curated"
+    ],
+    "industryFit": {
+      "interior_design": 5,
+      "agency": 5,
+      "events": 4,
+      "hospitality": 4,
+      "real_estate": 4,
+      "jewellery": 4
+    },
+    "reducedMotionFallback": "A standard gallery grid is shown.",
+    "mobileBehaviour": "The frame fills the screen width and advances on swipe.",
+    "previewImage": null,
+    "testLab": {
+      "lcpMs": null,
+      "cls": null,
+      "axeSerious": null,
+      "reducedMotionOk": null,
+      "viewportsOk": null,
+      "testedAt": null
+    },
+    "status": "candidate",
+    "statusReason": null,
+    "inspiration": "Described from obys.agency, then rebuilt from licensed parts. No code, images or fonts taken."
+  },
+  {
+    "id": "scroll_demo",
+    "name": "Scroll triggered product demo",
+    "sectionType": "project_showcase",
+    "description": "A product walkthrough advances step by step as you scroll, so the page explains itself.",
+    "source": "our own code, built on GSAP ScrollTrigger and Lenis",
+    "licence": "MIT",
+    "pinnedVersion": null,
+    "installMethod": "our_own",
+    "dependencies": [
+      "gsap",
+      "lenis"
+    ],
+    "weightKb": 22,
+    "motionLevel": 1,
+    "moodTags": [
+      "explanatory",
+      "technical"
+    ],
+    "industryFit": {
+      "saas": 5,
+      "electronics": 4,
+      "manufacturing": 4,
+      "automotive": 3,
+      "education": 3
+    },
+    "reducedMotionFallback": "All steps are shown stacked with their captions.",
+    "mobileBehaviour": "Steps advance on tap as well as scroll.",
+    "previewImage": null,
+    "testLab": {
+      "lcpMs": null,
+      "cls": null,
+      "axeSerious": null,
+      "reducedMotionOk": null,
+      "viewportsOk": null,
+      "testedAt": null
+    },
+    "status": "candidate",
+    "statusReason": null,
+    "inspiration": "Described from spline.design, then rebuilt from licensed parts. No code, images or fonts taken."
+  },
+  {
+    "id": "nav_simple_sticky",
+    "name": "Simple sticky navigation",
+    "sectionType": "navigation",
+    "description": "A slim bar that stays at the top and shrinks once you start scrolling.",
+    "source": "our own code",
+    "licence": "MIT",
+    "pinnedVersion": null,
+    "installMethod": "our_own",
+    "dependencies": [],
+    "weightKb": 6,
+    "motionLevel": 0,
+    "moodTags": [
+      "clean",
+      "reliable"
+    ],
+    "industryFit": {
+      "interior_design": 4,
+      "real_estate": 4,
+      "d2c_fashion": 4,
+      "d2c_beauty": 4,
+      "d2c_food": 4,
+      "electronics": 4,
+      "jewellery": 4,
+      "restaurant": 4,
+      "hospitality": 4,
+      "healthcare": 4,
+      "professional_services": 4,
+      "education": 4,
+      "saas": 4,
+      "agency": 4,
+      "fitness": 4,
+      "manufacturing": 4,
+      "automotive": 4,
+      "events": 4
+    },
+    "reducedMotionFallback": "The bar stays a fixed height.",
+    "mobileBehaviour": "Collapses to a logo and a menu button with a full screen panel.",
+    "previewImage": null,
+    "testLab": {
+      "lcpMs": null,
+      "cls": null,
+      "axeSerious": null,
+      "reducedMotionOk": null,
+      "viewportsOk": null,
+      "testedAt": null
+    },
+    "status": "candidate",
+    "statusReason": null,
+    "inspiration": null
+  },
+  {
+    "id": "nav_mega_menu",
+    "name": "Mega menu",
+    "sectionType": "navigation",
+    "description": "A wide panel that shows every category at once, for sites with a lot to browse.",
+    "source": "our own code",
+    "licence": "MIT",
+    "pinnedVersion": null,
+    "installMethod": "our_own",
+    "dependencies": [],
+    "weightKb": 11,
+    "motionLevel": 0,
+    "moodTags": [
+      "organised",
+      "retail"
+    ],
+    "industryFit": {
+      "d2c_fashion": 5,
+      "electronics": 5,
+      "d2c_beauty": 4,
+      "automotive": 4,
+      "manufacturing": 4,
+      "jewellery": 4
+    },
+    "reducedMotionFallback": "The panel opens with no animation.",
+    "mobileBehaviour": "Becomes a nested accordion in the mobile menu.",
+    "previewImage": null,
+    "testLab": {
+      "lcpMs": null,
+      "cls": null,
+      "axeSerious": null,
+      "reducedMotionOk": null,
+      "viewportsOk": null,
+      "testedAt": null
+    },
+    "status": "candidate",
+    "statusReason": null,
+    "inspiration": null
+  },
+  {
+    "id": "nav_transparent_hero",
+    "name": "Transparent over hero",
+    "sectionType": "navigation",
+    "description": "The bar sits over the opening image and turns solid as you scroll past it.",
+    "source": "our own code",
+    "licence": "MIT",
+    "pinnedVersion": null,
+    "installMethod": "our_own",
+    "dependencies": [],
+    "weightKb": 7,
+    "motionLevel": 1,
+    "moodTags": [
+      "cinematic",
+      "premium"
+    ],
+    "industryFit": {
+      "hospitality": 5,
+      "interior_design": 5,
+      "real_estate": 4,
+      "events": 4,
+      "jewellery": 4,
+      "restaurant": 4
+    },
+    "reducedMotionFallback": "The bar is solid from the start.",
+    "mobileBehaviour": "Solid from the start on small screens, for legibility.",
+    "previewImage": null,
+    "testLab": {
+      "lcpMs": null,
+      "cls": null,
+      "axeSerious": null,
+      "reducedMotionOk": null,
+      "viewportsOk": null,
+      "testedAt": null
+    },
+    "status": "candidate",
+    "statusReason": null,
+    "inspiration": null
+  },
+  {
+    "id": "hero_image_statement",
+    "name": "Full image with a statement",
+    "sectionType": "hero",
+    "description": "One large photograph with a short, plain sentence and one button.",
+    "source": "our own code",
+    "licence": "MIT",
+    "pinnedVersion": null,
+    "installMethod": "our_own",
+    "dependencies": [],
+    "weightKb": 8,
+    "motionLevel": 0,
+    "moodTags": [
+      "confident",
+      "calm"
+    ],
+    "industryFit": {
+      "interior_design": 5,
+      "hospitality": 5,
+      "real_estate": 5,
+      "jewellery": 4,
+      "restaurant": 4,
+      "events": 4,
+      "fitness": 4
+    },
+    "reducedMotionFallback": "No movement, the image is static.",
+    "mobileBehaviour": "The image crops to a taller frame and the text sits below it.",
+    "previewImage": null,
+    "testLab": {
+      "lcpMs": null,
+      "cls": null,
+      "axeSerious": null,
+      "reducedMotionOk": null,
+      "viewportsOk": null,
+      "testedAt": null
+    },
+    "status": "candidate",
+    "statusReason": null,
+    "inspiration": null
+  },
+  {
+    "id": "hero_split_editorial",
+    "name": "Split editorial hero",
+    "sectionType": "hero",
+    "description": "Text on one side, image on the other, divided on a clear grid.",
+    "source": "our own code",
+    "licence": "MIT",
+    "pinnedVersion": null,
+    "installMethod": "our_own",
+    "dependencies": [],
+    "weightKb": 7,
+    "motionLevel": 0,
+    "moodTags": [
+      "editorial",
+      "structured"
+    ],
+    "industryFit": {
+      "professional_services": 5,
+      "saas": 5,
+      "healthcare": 4,
+      "education": 4,
+      "manufacturing": 4,
+      "agency": 4
+    },
+    "reducedMotionFallback": "No movement.",
+    "mobileBehaviour": "Stacks to text first, then image.",
+    "previewImage": null,
+    "testLab": {
+      "lcpMs": null,
+      "cls": null,
+      "axeSerious": null,
+      "reducedMotionOk": null,
+      "viewportsOk": null,
+      "testedAt": null
+    },
+    "status": "candidate",
+    "statusReason": null,
+    "inspiration": null
+  },
+  {
+    "id": "hero_product_grid",
+    "name": "Product led hero",
+    "sectionType": "hero",
+    "description": "The opening screen is the products themselves, with price and a buy button.",
+    "source": "our own code",
+    "licence": "MIT",
+    "pinnedVersion": null,
+    "installMethod": "our_own",
+    "dependencies": [],
+    "weightKb": 9,
+    "motionLevel": 0,
+    "moodTags": [
+      "commercial",
+      "direct"
+    ],
+    "industryFit": {
+      "d2c_fashion": 5,
+      "d2c_beauty": 5,
+      "electronics": 5,
+      "d2c_food": 4,
+      "jewellery": 4
+    },
+    "reducedMotionFallback": "No movement.",
+    "mobileBehaviour": "Two products across, with a sticky buy bar.",
+    "previewImage": null,
+    "testLab": {
+      "lcpMs": null,
+      "cls": null,
+      "axeSerious": null,
+      "reducedMotionOk": null,
+      "viewportsOk": null,
+      "testedAt": null
+    },
+    "status": "candidate",
+    "statusReason": null,
+    "inspiration": null
+  },
+  {
+    "id": "hero_video_bg",
+    "name": "Background video hero",
+    "sectionType": "hero",
+    "description": "A short muted video behind the headline, showing the place or the work in motion.",
+    "source": "our own code",
+    "licence": "MIT",
+    "pinnedVersion": null,
+    "installMethod": "our_own",
+    "dependencies": [],
+    "weightKb": 15,
+    "motionLevel": 1,
+    "moodTags": [
+      "cinematic",
+      "atmospheric"
+    ],
+    "industryFit": {
+      "hospitality": 5,
+      "restaurant": 4,
+      "fitness": 4,
+      "events": 4,
+      "automotive": 4,
+      "agency": 4
+    },
+    "reducedMotionFallback": "A still poster frame is shown instead of the video.",
+    "mobileBehaviour": "Poster image only on mobile data, to protect speed.",
+    "previewImage": null,
+    "testLab": {
+      "lcpMs": null,
+      "cls": null,
+      "axeSerious": null,
+      "reducedMotionOk": null,
+      "viewportsOk": null,
+      "testedAt": null
+    },
+    "status": "candidate",
+    "statusReason": null,
+    "inspiration": null
+  },
+  {
+    "id": "hero_booking_form",
+    "name": "Hero with a booking form",
+    "sectionType": "hero",
+    "description": "The opening screen carries the enquiry or booking form itself.",
+    "source": "our own code",
+    "licence": "MIT",
+    "pinnedVersion": null,
+    "installMethod": "our_own",
+    "dependencies": [],
+    "weightKb": 10,
+    "motionLevel": 0,
+    "moodTags": [
+      "practical",
+      "direct"
+    ],
+    "industryFit": {
+      "healthcare": 5,
+      "hospitality": 5,
+      "restaurant": 4,
+      "fitness": 4,
+      "education": 4,
+      "automotive": 4
+    },
+    "reducedMotionFallback": "No movement.",
+    "mobileBehaviour": "The form collapses to a single prominent button that opens it.",
+    "previewImage": null,
+    "testLab": {
+      "lcpMs": null,
+      "cls": null,
+      "axeSerious": null,
+      "reducedMotionOk": null,
+      "viewportsOk": null,
+      "testedAt": null
+    },
+    "status": "candidate",
+    "statusReason": null,
+    "inspiration": null
+  },
+  {
+    "id": "trust_logo_row",
+    "name": "Client logo row",
+    "sectionType": "trust_bar",
+    "description": "A quiet row of client or certification logos, evenly spaced.",
+    "source": "our own code",
+    "licence": "MIT",
+    "pinnedVersion": null,
+    "installMethod": "our_own",
+    "dependencies": [],
+    "weightKb": 4,
+    "motionLevel": 0,
+    "moodTags": [
+      "credible"
+    ],
+    "industryFit": {
+      "saas": 5,
+      "agency": 5,
+      "professional_services": 5,
+      "manufacturing": 5,
+      "education": 4
+    },
+    "reducedMotionFallback": "Static row.",
+    "mobileBehaviour": "Scrolls sideways by swipe rather than automatically.",
+    "previewImage": null,
+    "testLab": {
+      "lcpMs": null,
+      "cls": null,
+      "axeSerious": null,
+      "reducedMotionOk": null,
+      "viewportsOk": null,
+      "testedAt": null
+    },
+    "status": "candidate",
+    "statusReason": null,
+    "inspiration": null
+  },
+  {
+    "id": "trust_marquee",
+    "name": "Moving logo marquee",
+    "sectionType": "trust_bar",
+    "description": "Logos move slowly sideways in a continuous band.",
+    "source": "our own code",
+    "licence": "MIT",
+    "pinnedVersion": null,
+    "installMethod": "our_own",
+    "dependencies": [],
+    "weightKb": 6,
+    "motionLevel": 1,
+    "moodTags": [
+      "kinetic",
+      "credible"
+    ],
+    "industryFit": {
+      "saas": 4,
+      "agency": 4,
+      "d2c_fashion": 3,
+      "manufacturing": 4,
+      "education": 3
+    },
+    "reducedMotionFallback": "The band stops and wraps onto two lines.",
+    "mobileBehaviour": "Slower, with fewer logos visible.",
+    "previewImage": null,
+    "testLab": {
+      "lcpMs": null,
+      "cls": null,
+      "axeSerious": null,
+      "reducedMotionOk": null,
+      "viewportsOk": null,
+      "testedAt": null
+    },
+    "status": "candidate",
+    "statusReason": null,
+    "inspiration": null
+  },
+  {
+    "id": "trust_certifications",
+    "name": "Certification strip",
+    "sectionType": "trust_bar",
+    "description": "Formal marks such as registration numbers and standards, shown at readable size.",
+    "source": "our own code",
+    "licence": "MIT",
+    "pinnedVersion": null,
+    "installMethod": "our_own",
+    "dependencies": [],
+    "weightKb": 4,
+    "motionLevel": 0,
+    "moodTags": [
+      "formal",
+      "credible"
+    ],
+    "industryFit": {
+      "healthcare": 5,
+      "professional_services": 5,
+      "manufacturing": 5,
+      "real_estate": 4,
+      "jewellery": 4,
+      "automotive": 4
+    },
+    "reducedMotionFallback": "Static.",
+    "mobileBehaviour": "Wraps to two rows, never shrinks below readable size.",
+    "previewImage": null,
+    "testLab": {
+      "lcpMs": null,
+      "cls": null,
+      "axeSerious": null,
+      "reducedMotionOk": null,
+      "viewportsOk": null,
+      "testedAt": null
+    },
+    "status": "candidate",
+    "statusReason": null,
+    "inspiration": null
+  },
+  {
+    "id": "services_grid_cards",
+    "name": "Services grid",
+    "sectionType": "services_grid",
+    "description": "An even grid of services, each with a short plain description.",
+    "source": "our own code",
+    "licence": "MIT",
+    "pinnedVersion": null,
+    "installMethod": "our_own",
+    "dependencies": [],
+    "weightKb": 6,
+    "motionLevel": 0,
+    "moodTags": [
+      "organised"
+    ],
+    "industryFit": {
+      "interior_design": 5,
+      "professional_services": 5,
+      "healthcare": 5,
+      "agency": 4,
+      "fitness": 4,
+      "automotive": 4,
+      "manufacturing": 4
+    },
+    "reducedMotionFallback": "All appear at once.",
+    "mobileBehaviour": "One per row, full width.",
+    "previewImage": null,
+    "testLab": {
+      "lcpMs": null,
+      "cls": null,
+      "axeSerious": null,
+      "reducedMotionOk": null,
+      "viewportsOk": null,
+      "testedAt": null
+    },
+    "status": "candidate",
+    "statusReason": null,
+    "inspiration": null
+  },
+  {
+    "id": "services_accordion",
+    "name": "Services accordion",
+    "sectionType": "services_grid",
+    "description": "A list that opens one service at a time, keeping the page short.",
+    "source": "our own code",
+    "licence": "MIT",
+    "pinnedVersion": null,
+    "installMethod": "our_own",
+    "dependencies": [],
+    "weightKb": 5,
+    "motionLevel": 0,
+    "moodTags": [
+      "compact",
+      "clear"
+    ],
+    "industryFit": {
+      "professional_services": 5,
+      "healthcare": 4,
+      "education": 4,
+      "manufacturing": 4,
+      "real_estate": 4
+    },
+    "reducedMotionFallback": "Opens without sliding.",
+    "mobileBehaviour": "Ideal on mobile, one at a time.",
+    "previewImage": null,
+    "testLab": {
+      "lcpMs": null,
+      "cls": null,
+      "axeSerious": null,
+      "reducedMotionOk": null,
+      "viewportsOk": null,
+      "testedAt": null
+    },
+    "status": "candidate",
+    "statusReason": null,
+    "inspiration": null
+  },
+  {
+    "id": "services_alternating",
+    "name": "Alternating rows",
+    "sectionType": "services_grid",
+    "description": "Each service gets a full row, with the image swapping sides down the page.",
+    "source": "our own code",
+    "licence": "MIT",
+    "pinnedVersion": null,
+    "installMethod": "our_own",
+    "dependencies": [],
+    "weightKb": 7,
+    "motionLevel": 1,
+    "moodTags": [
+      "editorial",
+      "spacious"
+    ],
+    "industryFit": {
+      "interior_design": 5,
+      "hospitality": 4,
+      "healthcare": 4,
+      "education": 4,
+      "saas": 4
+    },
+    "reducedMotionFallback": "Rows appear without sliding.",
+    "mobileBehaviour": "Image above text on every row.",
+    "previewImage": null,
+    "testLab": {
+      "lcpMs": null,
+      "cls": null,
+      "axeSerious": null,
+      "reducedMotionOk": null,
+      "viewportsOk": null,
+      "testedAt": null
+    },
+    "status": "candidate",
+    "statusReason": null,
+    "inspiration": null
+  },
+  {
+    "id": "products_quick_add",
+    "name": "Quick add product grid",
+    "sectionType": "featured_products",
+    "description": "A grid where each item can be added to the basket without leaving the page.",
+    "source": "our own code",
+    "licence": "MIT",
+    "pinnedVersion": null,
+    "installMethod": "our_own",
+    "dependencies": [],
+    "weightKb": 9,
+    "motionLevel": 0,
+    "moodTags": [
+      "commercial",
+      "fast"
+    ],
+    "industryFit": {
+      "d2c_fashion": 5,
+      "d2c_beauty": 5,
+      "d2c_food": 5,
+      "electronics": 4,
+      "jewellery": 3
+    },
+    "reducedMotionFallback": "No hover change, the add button is always visible.",
+    "mobileBehaviour": "Two across with a persistent add button.",
+    "previewImage": null,
+    "testLab": {
+      "lcpMs": null,
+      "cls": null,
+      "axeSerious": null,
+      "reducedMotionOk": null,
+      "viewportsOk": null,
+      "testedAt": null
+    },
+    "status": "candidate",
+    "statusReason": null,
+    "inspiration": null
+  },
+  {
+    "id": "products_hover_swap",
+    "name": "Hover image swap",
+    "sectionType": "featured_products",
+    "description": "The second photograph appears when you point at a product, showing the back or a detail.",
+    "source": "our own code",
+    "licence": "MIT",
+    "pinnedVersion": null,
+    "installMethod": "our_own",
+    "dependencies": [],
+    "weightKb": 5,
+    "motionLevel": 0,
+    "moodTags": [
+      "retail",
+      "considered"
+    ],
+    "industryFit": {
+      "d2c_fashion": 5,
+      "d2c_beauty": 4,
+      "jewellery": 4,
+      "electronics": 3
+    },
+    "reducedMotionFallback": "Only the first image is used.",
+    "mobileBehaviour": "Tap to cycle images, since there is no hover.",
+    "previewImage": null,
+    "testLab": {
+      "lcpMs": null,
+      "cls": null,
+      "axeSerious": null,
+      "reducedMotionOk": null,
+      "viewportsOk": null,
+      "testedAt": null
+    },
+    "status": "candidate",
+    "statusReason": null,
+    "inspiration": null
+  },
+  {
+    "id": "products_new_strip",
+    "name": "New arrivals strip",
+    "sectionType": "new_arrivals",
+    "description": "A single swipeable row of the newest items, with the date they landed.",
+    "source": "our own code",
+    "licence": "MIT",
+    "pinnedVersion": null,
+    "installMethod": "our_own",
+    "dependencies": [],
+    "weightKb": 6,
+    "motionLevel": 0,
+    "moodTags": [
+      "fresh",
+      "retail"
+    ],
+    "industryFit": {
+      "d2c_fashion": 5,
+      "d2c_beauty": 4,
+      "d2c_food": 4,
+      "electronics": 4,
+      "jewellery": 4
+    },
+    "reducedMotionFallback": "Static row.",
+    "mobileBehaviour": "Swipeable, one and a half items visible.",
+    "previewImage": null,
+    "testLab": {
+      "lcpMs": null,
+      "cls": null,
+      "axeSerious": null,
+      "reducedMotionOk": null,
+      "viewportsOk": null,
+      "testedAt": null
+    },
+    "status": "candidate",
+    "statusReason": null,
+    "inspiration": null
+  },
+  {
+    "id": "collections_tiles",
+    "name": "Collection tiles",
+    "sectionType": "collections",
+    "description": "Large tiles that group products the way customers actually think about them.",
+    "source": "our own code",
+    "licence": "MIT",
+    "pinnedVersion": null,
+    "installMethod": "our_own",
+    "dependencies": [],
+    "weightKb": 6,
+    "motionLevel": 0,
+    "moodTags": [
+      "organised",
+      "retail"
+    ],
+    "industryFit": {
+      "d2c_fashion": 5,
+      "d2c_beauty": 4,
+      "jewellery": 5,
+      "d2c_food": 4,
+      "interior_design": 4
+    },
+    "reducedMotionFallback": "No zoom on hover.",
+    "mobileBehaviour": "Two tiles across, square crops.",
+    "previewImage": null,
+    "testLab": {
+      "lcpMs": null,
+      "cls": null,
+      "axeSerious": null,
+      "reducedMotionOk": null,
+      "viewportsOk": null,
+      "testedAt": null
+    },
+    "status": "candidate",
+    "statusReason": null,
+    "inspiration": null
+  },
+  {
+    "id": "gallery_masonry",
+    "name": "Masonry gallery",
+    "sectionType": "gallery",
+    "description": "Photographs of different shapes packed together without awkward gaps.",
+    "source": "our own code",
+    "licence": "MIT",
+    "pinnedVersion": null,
+    "installMethod": "our_own",
+    "dependencies": [],
+    "weightKb": 7,
+    "motionLevel": 0,
+    "moodTags": [
+      "visual",
+      "portfolio"
+    ],
+    "industryFit": {
+      "interior_design": 5,
+      "agency": 5,
+      "events": 5,
+      "hospitality": 4,
+      "restaurant": 4,
+      "real_estate": 4
+    },
+    "reducedMotionFallback": "Images appear at once.",
+    "mobileBehaviour": "Single column, full width, lazy loaded.",
+    "previewImage": null,
+    "testLab": {
+      "lcpMs": null,
+      "cls": null,
+      "axeSerious": null,
+      "reducedMotionOk": null,
+      "viewportsOk": null,
+      "testedAt": null
+    },
+    "status": "candidate",
+    "statusReason": null,
+    "inspiration": null
+  },
+  {
+    "id": "gallery_lightbox",
+    "name": "Gallery with lightbox",
+    "sectionType": "gallery",
+    "description": "Tap any photograph to see it full screen and move through the set.",
+    "source": "our own code",
+    "licence": "MIT",
+    "pinnedVersion": null,
+    "installMethod": "our_own",
+    "dependencies": [],
+    "weightKb": 8,
+    "motionLevel": 0,
+    "moodTags": [
+      "visual",
+      "practical"
+    ],
+    "industryFit": {
+      "interior_design": 5,
+      "real_estate": 5,
+      "events": 4,
+      "jewellery": 4,
+      "hospitality": 4
+    },
+    "reducedMotionFallback": "Opens without a fade.",
+    "mobileBehaviour": "Full screen with swipe, and a clear close button.",
+    "previewImage": null,
+    "testLab": {
+      "lcpMs": null,
+      "cls": null,
+      "axeSerious": null,
+      "reducedMotionOk": null,
+      "viewportsOk": null,
+      "testedAt": null
+    },
+    "status": "candidate",
+    "statusReason": null,
+    "inspiration": null
+  },
+  {
+    "id": "gallery_filter",
+    "name": "Filterable gallery",
+    "sectionType": "gallery",
+    "description": "Filter the work by type, room or location without reloading the page.",
+    "source": "our own code",
+    "licence": "MIT",
+    "pinnedVersion": null,
+    "installMethod": "our_own",
+    "dependencies": [],
+    "weightKb": 9,
+    "motionLevel": 0,
+    "moodTags": [
+      "organised",
+      "portfolio"
+    ],
+    "industryFit": {
+      "interior_design": 5,
+      "real_estate": 5,
+      "agency": 4,
+      "events": 4,
+      "automotive": 4,
+      "manufacturing": 3
+    },
+    "reducedMotionFallback": "Filtering happens instantly with no transition.",
+    "mobileBehaviour": "Filters collapse into a dropdown.",
+    "previewImage": null,
+    "testLab": {
+      "lcpMs": null,
+      "cls": null,
+      "axeSerious": null,
+      "reducedMotionOk": null,
+      "viewportsOk": null,
+      "testedAt": null
+    },
+    "status": "candidate",
+    "statusReason": null,
+    "inspiration": null
+  },
+  {
+    "id": "before_after_slider",
+    "name": "Before and after slider",
+    "sectionType": "before_after",
+    "description": "Drag a handle across to compare the old and the new in the same frame.",
+    "source": "our own code",
+    "licence": "MIT",
+    "pinnedVersion": null,
+    "installMethod": "our_own",
+    "dependencies": [],
+    "weightKb": 7,
+    "motionLevel": 0,
+    "moodTags": [
+      "proof",
+      "tactile"
+    ],
+    "industryFit": {
+      "interior_design": 5,
+      "real_estate": 4,
+      "d2c_beauty": 5,
+      "healthcare": 5,
+      "fitness": 5,
+      "automotive": 4
+    },
+    "reducedMotionFallback": "Shown as two images side by side with labels.",
+    "mobileBehaviour": "Drag works by touch, with an obvious handle.",
+    "previewImage": null,
+    "testLab": {
+      "lcpMs": null,
+      "cls": null,
+      "axeSerious": null,
+      "reducedMotionOk": null,
+      "viewportsOk": null,
+      "testedAt": null
+    },
+    "status": "candidate",
+    "statusReason": null,
+    "inspiration": null
+  },
+  {
+    "id": "project_case_study",
+    "name": "Project case study block",
+    "sectionType": "project_showcase",
+    "description": "One project told in order: the brief, the work, the result, with real photographs.",
+    "source": "our own code",
+    "licence": "MIT",
+    "pinnedVersion": null,
+    "installMethod": "our_own",
+    "dependencies": [],
+    "weightKb": 8,
+    "motionLevel": 0,
+    "moodTags": [
+      "narrative",
+      "proof"
+    ],
+    "industryFit": {
+      "interior_design": 5,
+      "agency": 5,
+      "real_estate": 4,
+      "manufacturing": 4,
+      "events": 4,
+      "saas": 4
+    },
+    "reducedMotionFallback": "No reveal animation.",
+    "mobileBehaviour": "Sections stack with the photographs full width.",
+    "previewImage": null,
+    "testLab": {
+      "lcpMs": null,
+      "cls": null,
+      "axeSerious": null,
+      "reducedMotionOk": null,
+      "viewportsOk": null,
+      "testedAt": null
+    },
+    "status": "candidate",
+    "statusReason": null,
+    "inspiration": null
+  },
+  {
+    "id": "process_timeline",
+    "name": "Process timeline",
+    "sectionType": "process_steps",
+    "description": "A numbered path showing what happens after someone gets in touch.",
+    "source": "our own code",
+    "licence": "MIT",
+    "pinnedVersion": null,
+    "installMethod": "our_own",
+    "dependencies": [],
+    "weightKb": 6,
+    "motionLevel": 0,
+    "moodTags": [
+      "reassuring",
+      "clear"
+    ],
+    "industryFit": {
+      "interior_design": 5,
+      "healthcare": 5,
+      "professional_services": 5,
+      "real_estate": 4,
+      "education": 4,
+      "events": 5,
+      "manufacturing": 4
+    },
+    "reducedMotionFallback": "The whole path is visible at once.",
+    "mobileBehaviour": "Becomes a vertical list with connecting line.",
+    "previewImage": null,
+    "testLab": {
+      "lcpMs": null,
+      "cls": null,
+      "axeSerious": null,
+      "reducedMotionOk": null,
+      "viewportsOk": null,
+      "testedAt": null
+    },
+    "status": "candidate",
+    "statusReason": null,
+    "inspiration": null
+  },
+  {
+    "id": "stats_counter",
+    "name": "Counting statistics",
+    "sectionType": "stats",
+    "description": "Key numbers count up once as they come into view.",
+    "source": "our own code",
+    "licence": "MIT",
+    "pinnedVersion": null,
+    "installMethod": "our_own",
+    "dependencies": [],
+    "weightKb": 4,
+    "motionLevel": 1,
+    "moodTags": [
+      "confident",
+      "concrete"
+    ],
+    "industryFit": {
+      "manufacturing": 5,
+      "professional_services": 4,
+      "education": 4,
+      "fitness": 4,
+      "real_estate": 4,
+      "healthcare": 4
+    },
+    "reducedMotionFallback": "Numbers are shown at their final value immediately.",
+    "mobileBehaviour": "Two per row.",
+    "previewImage": null,
+    "testLab": {
+      "lcpMs": null,
+      "cls": null,
+      "axeSerious": null,
+      "reducedMotionOk": null,
+      "viewportsOk": null,
+      "testedAt": null
+    },
+    "status": "candidate",
+    "statusReason": null,
+    "inspiration": null
+  },
+  {
+    "id": "testimonials_quote_carousel",
+    "name": "Quote carousel",
+    "sectionType": "testimonials",
+    "description": "Client quotes shown one at a time with the person's name and photograph.",
+    "source": "our own code",
+    "licence": "MIT",
+    "pinnedVersion": null,
+    "installMethod": "our_own",
+    "dependencies": [],
+    "weightKb": 7,
+    "motionLevel": 0,
+    "moodTags": [
+      "trust",
+      "human"
+    ],
+    "industryFit": {
+      "interior_design": 4,
+      "real_estate": 4,
+      "d2c_fashion": 4,
+      "d2c_beauty": 4,
+      "d2c_food": 4,
+      "electronics": 4,
+      "jewellery": 4,
+      "restaurant": 4,
+      "hospitality": 4,
+      "healthcare": 4,
+      "professional_services": 4,
+      "education": 4,
+      "saas": 4,
+      "agency": 4,
+      "fitness": 4,
+      "manufacturing": 4,
+      "automotive": 4,
+      "events": 4
+    },
+    "reducedMotionFallback": "Quotes become a simple stacked list.",
+    "mobileBehaviour": "Swipeable, one quote at a time.",
+    "previewImage": null,
+    "testLab": {
+      "lcpMs": null,
+      "cls": null,
+      "axeSerious": null,
+      "reducedMotionOk": null,
+      "viewportsOk": null,
+      "testedAt": null
+    },
+    "status": "candidate",
+    "statusReason": null,
+    "inspiration": null
+  },
+  {
+    "id": "testimonials_wall",
+    "name": "Testimonial wall",
+    "sectionType": "testimonials",
+    "description": "Many short quotes at once, which reads as volume of goodwill.",
+    "source": "our own code",
+    "licence": "MIT",
+    "pinnedVersion": null,
+    "installMethod": "our_own",
+    "dependencies": [],
+    "weightKb": 6,
+    "motionLevel": 0,
+    "moodTags": [
+      "trust",
+      "volume"
+    ],
+    "industryFit": {
+      "saas": 5,
+      "d2c_beauty": 5,
+      "fitness": 4,
+      "education": 4,
+      "d2c_fashion": 4,
+      "restaurant": 4
+    },
+    "reducedMotionFallback": "Static wall.",
+    "mobileBehaviour": "Two columns, with a show more button.",
+    "previewImage": null,
+    "testLab": {
+      "lcpMs": null,
+      "cls": null,
+      "axeSerious": null,
+      "reducedMotionOk": null,
+      "viewportsOk": null,
+      "testedAt": null
+    },
+    "status": "candidate",
+    "statusReason": null,
+    "inspiration": null
+  },
+  {
+    "id": "reviews_rating_summary",
+    "name": "Review summary",
+    "sectionType": "reviews",
+    "description": "The average score, the number of reviews and a breakdown by star.",
+    "source": "our own code",
+    "licence": "MIT",
+    "pinnedVersion": null,
+    "installMethod": "our_own",
+    "dependencies": [],
+    "weightKb": 5,
+    "motionLevel": 0,
+    "moodTags": [
+      "trust",
+      "concrete"
+    ],
+    "industryFit": {
+      "d2c_fashion": 5,
+      "d2c_beauty": 5,
+      "electronics": 5,
+      "restaurant": 5,
+      "hospitality": 5,
+      "automotive": 4,
+      "d2c_food": 4
+    },
+    "reducedMotionFallback": "Static.",
+    "mobileBehaviour": "Full width, with the breakdown collapsed by default.",
+    "previewImage": null,
+    "testLab": {
+      "lcpMs": null,
+      "cls": null,
+      "axeSerious": null,
+      "reducedMotionOk": null,
+      "viewportsOk": null,
+      "testedAt": null
+    },
+    "status": "candidate",
+    "statusReason": null,
+    "inspiration": null
+  },
+  {
+    "id": "team_cards",
+    "name": "Team cards",
+    "sectionType": "team",
+    "description": "Photographs, names and credentials of the people who do the work.",
+    "source": "our own code",
+    "licence": "MIT",
+    "pinnedVersion": null,
+    "installMethod": "our_own",
+    "dependencies": [],
+    "weightKb": 5,
+    "motionLevel": 0,
+    "moodTags": [
+      "human",
+      "credible"
+    ],
+    "industryFit": {
+      "healthcare": 5,
+      "professional_services": 5,
+      "interior_design": 4,
+      "agency": 4,
+      "real_estate": 4,
+      "education": 4
+    },
+    "reducedMotionFallback": "No hover change.",
+    "mobileBehaviour": "Two per row, photographs cropped square.",
+    "previewImage": null,
+    "testLab": {
+      "lcpMs": null,
+      "cls": null,
+      "axeSerious": null,
+      "reducedMotionOk": null,
+      "viewportsOk": null,
+      "testedAt": null
+    },
+    "status": "candidate",
+    "statusReason": null,
+    "inspiration": null
+  },
+  {
+    "id": "about_story_split",
+    "name": "Story with portrait",
+    "sectionType": "about_story",
+    "description": "The founder's story beside their photograph, written plainly.",
+    "source": "our own code",
+    "licence": "MIT",
+    "pinnedVersion": null,
+    "installMethod": "our_own",
+    "dependencies": [],
+    "weightKb": 5,
+    "motionLevel": 0,
+    "moodTags": [
+      "human",
+      "warm"
+    ],
+    "industryFit": {
+      "interior_design": 5,
+      "restaurant": 4,
+      "healthcare": 4,
+      "professional_services": 4,
+      "agency": 4,
+      "events": 4,
+      "fitness": 4
+    },
+    "reducedMotionFallback": "No reveal.",
+    "mobileBehaviour": "Portrait first, then the story.",
+    "previewImage": null,
+    "testLab": {
+      "lcpMs": null,
+      "cls": null,
+      "axeSerious": null,
+      "reducedMotionOk": null,
+      "viewportsOk": null,
+      "testedAt": null
+    },
+    "status": "candidate",
+    "statusReason": null,
+    "inspiration": null
+  },
+  {
+    "id": "cta_band_simple",
+    "name": "Call to action band",
+    "sectionType": "cta_band",
+    "description": "A full width band with one sentence and one button.",
+    "source": "our own code",
+    "licence": "MIT",
+    "pinnedVersion": null,
+    "installMethod": "our_own",
+    "dependencies": [],
+    "weightKb": 3,
+    "motionLevel": 0,
+    "moodTags": [
+      "direct"
+    ],
+    "industryFit": {
+      "interior_design": 5,
+      "real_estate": 5,
+      "d2c_fashion": 5,
+      "d2c_beauty": 5,
+      "d2c_food": 5,
+      "electronics": 5,
+      "jewellery": 5,
+      "restaurant": 5,
+      "hospitality": 5,
+      "healthcare": 5,
+      "professional_services": 5,
+      "education": 5,
+      "saas": 5,
+      "agency": 5,
+      "fitness": 5,
+      "manufacturing": 5,
+      "automotive": 5,
+      "events": 5
+    },
+    "reducedMotionFallback": "Static.",
+    "mobileBehaviour": "Full width button, comfortably tappable.",
+    "previewImage": null,
+    "testLab": {
+      "lcpMs": null,
+      "cls": null,
+      "axeSerious": null,
+      "reducedMotionOk": null,
+      "viewportsOk": null,
+      "testedAt": null
+    },
+    "status": "candidate",
+    "statusReason": null,
+    "inspiration": null
+  },
+  {
+    "id": "cta_sticky_bar",
+    "name": "Sticky action bar",
+    "sectionType": "cta_band",
+    "description": "A slim bar that follows you down the page with the main action in it.",
+    "source": "our own code",
+    "licence": "MIT",
+    "pinnedVersion": null,
+    "installMethod": "our_own",
+    "dependencies": [],
+    "weightKb": 5,
+    "motionLevel": 0,
+    "moodTags": [
+      "direct",
+      "commercial"
+    ],
+    "industryFit": {
+      "d2c_fashion": 5,
+      "d2c_beauty": 4,
+      "electronics": 4,
+      "restaurant": 5,
+      "healthcare": 4,
+      "automotive": 4,
+      "hospitality": 4
+    },
+    "reducedMotionFallback": "Appears without sliding in.",
+    "mobileBehaviour": "Especially valuable on mobile, pinned to the bottom.",
+    "previewImage": null,
+    "testLab": {
+      "lcpMs": null,
+      "cls": null,
+      "axeSerious": null,
+      "reducedMotionOk": null,
+      "viewportsOk": null,
+      "testedAt": null
+    },
+    "status": "candidate",
+    "statusReason": null,
+    "inspiration": null
+  },
+  {
+    "id": "faq_accordion",
+    "name": "FAQ accordion",
+    "sectionType": "faq",
+    "description": "Questions that open one at a time, with the answers in plain words.",
+    "source": "our own code",
+    "licence": "MIT",
+    "pinnedVersion": null,
+    "installMethod": "our_own",
+    "dependencies": [],
+    "weightKb": 4,
+    "motionLevel": 0,
+    "moodTags": [
+      "clear",
+      "practical"
+    ],
+    "industryFit": {
+      "interior_design": 4,
+      "real_estate": 4,
+      "d2c_fashion": 4,
+      "d2c_beauty": 4,
+      "d2c_food": 4,
+      "electronics": 4,
+      "jewellery": 4,
+      "restaurant": 4,
+      "hospitality": 4,
+      "healthcare": 4,
+      "professional_services": 4,
+      "education": 4,
+      "saas": 4,
+      "agency": 4,
+      "fitness": 4,
+      "manufacturing": 4,
+      "automotive": 4,
+      "events": 4
+    },
+    "reducedMotionFallback": "Opens with no slide.",
+    "mobileBehaviour": "Full width, generous tap targets.",
+    "previewImage": null,
+    "testLab": {
+      "lcpMs": null,
+      "cls": null,
+      "axeSerious": null,
+      "reducedMotionOk": null,
+      "viewportsOk": null,
+      "testedAt": null
+    },
+    "status": "candidate",
+    "statusReason": null,
+    "inspiration": null
+  },
+  {
+    "id": "pricing_table_tiers",
+    "name": "Pricing tiers",
+    "sectionType": "pricing_table",
+    "description": "Side by side columns showing what each level costs and includes.",
+    "source": "our own code",
+    "licence": "MIT",
+    "pinnedVersion": null,
+    "installMethod": "our_own",
+    "dependencies": [],
+    "weightKb": 6,
+    "motionLevel": 0,
+    "moodTags": [
+      "transparent"
+    ],
+    "industryFit": {
+      "saas": 5,
+      "education": 4,
+      "fitness": 4,
+      "healthcare": 3,
+      "professional_services": 3,
+      "events": 4
+    },
+    "reducedMotionFallback": "Static.",
+    "mobileBehaviour": "One tier per screen, swipeable, recommended tier first.",
+    "previewImage": null,
+    "testLab": {
+      "lcpMs": null,
+      "cls": null,
+      "axeSerious": null,
+      "reducedMotionOk": null,
+      "viewportsOk": null,
+      "testedAt": null
+    },
+    "status": "candidate",
+    "statusReason": null,
+    "inspiration": null
+  },
+  {
+    "id": "pricing_estimator",
+    "name": "Estimate calculator",
+    "sectionType": "pricing_table",
+    "description": "A short set of questions that produces an indicative price range.",
+    "source": "our own code",
+    "licence": "MIT",
+    "pinnedVersion": null,
+    "installMethod": "our_own",
+    "dependencies": [],
+    "weightKb": 10,
+    "motionLevel": 0,
+    "moodTags": [
+      "practical",
+      "transparent"
+    ],
+    "industryFit": {
+      "interior_design": 5,
+      "real_estate": 4,
+      "automotive": 4,
+      "events": 4,
+      "manufacturing": 4,
+      "fitness": 3
+    },
+    "reducedMotionFallback": "No animated transitions between steps.",
+    "mobileBehaviour": "One question per screen.",
+    "previewImage": null,
+    "testLab": {
+      "lcpMs": null,
+      "cls": null,
+      "axeSerious": null,
+      "reducedMotionOk": null,
+      "viewportsOk": null,
+      "testedAt": null
+    },
+    "status": "candidate",
+    "statusReason": null,
+    "inspiration": null
+  },
+  {
+    "id": "blog_cards_grid",
+    "name": "Article cards",
+    "sectionType": "blog_cards",
+    "description": "Recent articles with a clear title, date and reading time.",
+    "source": "our own code",
+    "licence": "MIT",
+    "pinnedVersion": null,
+    "installMethod": "our_own",
+    "dependencies": [],
+    "weightKb": 5,
+    "motionLevel": 0,
+    "moodTags": [
+      "editorial"
+    ],
+    "industryFit": {
+      "interior_design": 3,
+      "real_estate": 3,
+      "d2c_fashion": 3,
+      "d2c_beauty": 3,
+      "d2c_food": 3,
+      "electronics": 3,
+      "jewellery": 3,
+      "restaurant": 3,
+      "hospitality": 3,
+      "healthcare": 3,
+      "professional_services": 3,
+      "education": 3,
+      "saas": 3,
+      "agency": 3,
+      "fitness": 3,
+      "manufacturing": 3,
+      "automotive": 3,
+      "events": 3
+    },
+    "reducedMotionFallback": "Static.",
+    "mobileBehaviour": "One per row.",
+    "previewImage": null,
+    "testLab": {
+      "lcpMs": null,
+      "cls": null,
+      "axeSerious": null,
+      "reducedMotionOk": null,
+      "viewportsOk": null,
+      "testedAt": null
+    },
+    "status": "candidate",
+    "statusReason": null,
+    "inspiration": null
+  },
+  {
+    "id": "contact_form_short",
+    "name": "Short contact form",
+    "sectionType": "contact_form",
+    "description": "The fewest fields that still let you reply properly.",
+    "source": "our own code",
+    "licence": "MIT",
+    "pinnedVersion": null,
+    "installMethod": "our_own",
+    "dependencies": [],
+    "weightKb": 5,
+    "motionLevel": 0,
+    "moodTags": [
+      "practical"
+    ],
+    "industryFit": {
+      "interior_design": 5,
+      "real_estate": 5,
+      "d2c_fashion": 5,
+      "d2c_beauty": 5,
+      "d2c_food": 5,
+      "electronics": 5,
+      "jewellery": 5,
+      "restaurant": 5,
+      "hospitality": 5,
+      "healthcare": 5,
+      "professional_services": 5,
+      "education": 5,
+      "saas": 5,
+      "agency": 5,
+      "fitness": 5,
+      "manufacturing": 5,
+      "automotive": 5,
+      "events": 5
+    },
+    "reducedMotionFallback": "No animated validation.",
+    "mobileBehaviour": "Large fields, correct keyboard for each one.",
+    "previewImage": null,
+    "testLab": {
+      "lcpMs": null,
+      "cls": null,
+      "axeSerious": null,
+      "reducedMotionOk": null,
+      "viewportsOk": null,
+      "testedAt": null
+    },
+    "status": "candidate",
+    "statusReason": null,
+    "inspiration": null
+  },
+  {
+    "id": "contact_split_map",
+    "name": "Contact with map",
+    "sectionType": "map_locations",
+    "description": "The form beside a map, with address, hours and directions.",
+    "source": "our own code",
+    "licence": "MIT",
+    "pinnedVersion": null,
+    "installMethod": "our_own",
+    "dependencies": [],
+    "weightKb": 9,
+    "motionLevel": 0,
+    "moodTags": [
+      "practical",
+      "local"
+    ],
+    "industryFit": {
+      "restaurant": 5,
+      "healthcare": 5,
+      "real_estate": 4,
+      "automotive": 5,
+      "fitness": 4,
+      "interior_design": 4,
+      "hospitality": 4
+    },
+    "reducedMotionFallback": "Static map image.",
+    "mobileBehaviour": "Map above the form, tappable through to directions.",
+    "previewImage": null,
+    "testLab": {
+      "lcpMs": null,
+      "cls": null,
+      "axeSerious": null,
+      "reducedMotionOk": null,
+      "viewportsOk": null,
+      "testedAt": null
+    },
+    "status": "candidate",
+    "statusReason": null,
+    "inspiration": null
+  },
+  {
+    "id": "whatsapp_float",
+    "name": "WhatsApp or call button",
+    "sectionType": "whatsapp_bar",
+    "description": "A floating button that opens a chat or dials, always within reach.",
+    "source": "our own code",
+    "licence": "MIT",
+    "pinnedVersion": null,
+    "installMethod": "our_own",
+    "dependencies": [],
+    "weightKb": 3,
+    "motionLevel": 0,
+    "moodTags": [
+      "direct",
+      "local"
+    ],
+    "industryFit": {
+      "interior_design": 5,
+      "real_estate": 5,
+      "restaurant": 5,
+      "healthcare": 4,
+      "fitness": 4,
+      "events": 5,
+      "automotive": 4,
+      "d2c_food": 4
+    },
+    "reducedMotionFallback": "No pulse animation.",
+    "mobileBehaviour": "Fixed above the thumb, never covering key content.",
+    "previewImage": null,
+    "testLab": {
+      "lcpMs": null,
+      "cls": null,
+      "axeSerious": null,
+      "reducedMotionOk": null,
+      "viewportsOk": null,
+      "testedAt": null
+    },
+    "status": "candidate",
+    "statusReason": null,
+    "inspiration": null
+  },
+  {
+    "id": "footer_sitemap",
+    "name": "Footer with sitemap",
+    "sectionType": "footer",
+    "description": "Everything else, grouped and findable, including the legal pages.",
+    "source": "our own code",
+    "licence": "MIT",
+    "pinnedVersion": null,
+    "installMethod": "our_own",
+    "dependencies": [],
+    "weightKb": 4,
+    "motionLevel": 0,
+    "moodTags": [
+      "organised"
+    ],
+    "industryFit": {
+      "interior_design": 5,
+      "real_estate": 5,
+      "d2c_fashion": 5,
+      "d2c_beauty": 5,
+      "d2c_food": 5,
+      "electronics": 5,
+      "jewellery": 5,
+      "restaurant": 5,
+      "hospitality": 5,
+      "healthcare": 5,
+      "professional_services": 5,
+      "education": 5,
+      "saas": 5,
+      "agency": 5,
+      "fitness": 5,
+      "manufacturing": 5,
+      "automotive": 5,
+      "events": 5
+    },
+    "reducedMotionFallback": "Static.",
+    "mobileBehaviour": "Groups become accordions.",
+    "previewImage": null,
+    "testLab": {
+      "lcpMs": null,
+      "cls": null,
+      "axeSerious": null,
+      "reducedMotionOk": null,
+      "viewportsOk": null,
+      "testedAt": null
+    },
+    "status": "candidate",
+    "statusReason": null,
+    "inspiration": null
+  },
+  {
+    "id": "smooth_scroll_lenis",
+    "name": "Smooth scrolling",
+    "sectionType": "navigation",
+    "description": "Scrolling eases slightly instead of jumping, which makes long pages feel calmer.",
+    "source": "our own code",
+    "licence": "MIT",
+    "pinnedVersion": null,
+    "installMethod": "our_own",
+    "dependencies": [
+      "lenis"
+    ],
+    "weightKb": 9,
+    "motionLevel": 1,
+    "moodTags": [
+      "refined"
+    ],
+    "industryFit": {
+      "interior_design": 4,
+      "agency": 5,
+      "hospitality": 4,
+      "jewellery": 4,
+      "events": 4,
+      "saas": 3
+    },
+    "reducedMotionFallback": "Native scrolling is used, with no easing at all.",
+    "mobileBehaviour": "Disabled on touch devices, which already scroll well.",
+    "previewImage": null,
+    "testLab": {
+      "lcpMs": null,
+      "cls": null,
+      "axeSerious": null,
+      "reducedMotionOk": null,
+      "viewportsOk": null,
+      "testedAt": null
+    },
+    "status": "candidate",
+    "statusReason": null,
+    "inspiration": null
+  },
+  {
+    "id": "fade_up_reveal",
+    "name": "Fade and rise on scroll",
+    "sectionType": "gallery",
+    "description": "Elements rise gently into place as they come into view.",
+    "source": "our own code",
+    "licence": "MIT",
+    "pinnedVersion": null,
+    "installMethod": "our_own",
+    "dependencies": [
+      "gsap"
+    ],
+    "weightKb": 4,
+    "motionLevel": 1,
+    "moodTags": [
+      "calm",
+      "refined"
+    ],
+    "industryFit": {
+      "interior_design": 4,
+      "real_estate": 4,
+      "d2c_fashion": 4,
+      "d2c_beauty": 4,
+      "d2c_food": 4,
+      "electronics": 4,
+      "jewellery": 4,
+      "restaurant": 4,
+      "hospitality": 4,
+      "healthcare": 4,
+      "professional_services": 4,
+      "education": 4,
+      "saas": 4,
+      "agency": 4,
+      "fitness": 4,
+      "manufacturing": 4,
+      "automotive": 4,
+      "events": 4
+    },
+    "reducedMotionFallback": "Everything is visible immediately.",
+    "mobileBehaviour": "Shorter distance and quicker timing.",
+    "previewImage": null,
+    "testLab": {
+      "lcpMs": null,
+      "cls": null,
+      "axeSerious": null,
+      "reducedMotionOk": null,
+      "viewportsOk": null,
+      "testedAt": null
+    },
+    "status": "candidate",
+    "statusReason": null,
+    "inspiration": null
+  },
+  {
+    "id": "magnetic_cursor",
+    "name": "Magnetic buttons",
+    "sectionType": "cta_band",
+    "description": "Buttons lean slightly towards the pointer, which makes them feel responsive.",
+    "source": "our own code",
+    "licence": "MIT",
+    "pinnedVersion": null,
+    "installMethod": "our_own",
+    "dependencies": [
+      "gsap"
+    ],
+    "weightKb": 5,
+    "motionLevel": 1,
+    "moodTags": [
+      "playful",
+      "tactile"
+    ],
+    "industryFit": {
+      "agency": 5,
+      "d2c_fashion": 3,
+      "events": 3,
+      "saas": 3
+    },
+    "reducedMotionFallback": "Buttons do not move.",
+    "mobileBehaviour": "Disabled, since there is no pointer.",
+    "previewImage": null,
+    "testLab": {
+      "lcpMs": null,
+      "cls": null,
+      "axeSerious": null,
+      "reducedMotionOk": null,
+      "viewportsOk": null,
+      "testedAt": null
+    },
+    "status": "candidate",
+    "statusReason": null,
+    "inspiration": null
+  },
+  {
+    "id": "number_ticker",
+    "name": "Number ticker",
+    "sectionType": "stats",
+    "description": "A number rolls up to its value, drawing the eye to it.",
+    "source": "our own code",
+    "licence": "MIT",
+    "pinnedVersion": null,
+    "installMethod": "our_own",
+    "dependencies": [],
+    "weightKb": 3,
+    "motionLevel": 1,
+    "moodTags": [
+      "concrete"
+    ],
+    "industryFit": {
+      "manufacturing": 4,
+      "saas": 4,
+      "fitness": 4,
+      "education": 4,
+      "professional_services": 3
+    },
+    "reducedMotionFallback": "The final number is shown at once.",
+    "mobileBehaviour": "Same, with shorter duration.",
+    "previewImage": null,
+    "testLab": {
+      "lcpMs": null,
+      "cls": null,
+      "axeSerious": null,
+      "reducedMotionOk": null,
+      "viewportsOk": null,
+      "testedAt": null
+    },
+    "status": "candidate",
+    "statusReason": null,
+    "inspiration": null
+  },
+  {
+    "id": "marquee_text",
+    "name": "Text marquee",
+    "sectionType": "trust_bar",
+    "description": "A line of text moving steadily sideways, used for a statement or offers.",
+    "source": "magicuidesign/magicui",
+    "licence": "MIT",
+    "pinnedVersion": null,
+    "installMethod": "shadcn_registry",
+    "dependencies": [],
+    "weightKb": 4,
+    "motionLevel": 1,
+    "moodTags": [
+      "kinetic"
+    ],
+    "industryFit": {
+      "d2c_fashion": 4,
+      "agency": 4,
+      "restaurant": 3,
+      "fitness": 3,
+      "events": 3
+    },
+    "reducedMotionFallback": "The text sits still and wraps.",
+    "mobileBehaviour": "Slower and shorter.",
+    "previewImage": null,
+    "testLab": {
+      "lcpMs": null,
+      "cls": null,
+      "axeSerious": null,
+      "reducedMotionOk": null,
+      "viewportsOk": null,
+      "testedAt": null
+    },
+    "status": "candidate",
+    "statusReason": null,
+    "inspiration": null
+  },
+  {
+    "id": "shimmer_button",
+    "name": "Shimmer button",
+    "sectionType": "cta_band",
+    "description": "A button with a slow highlight passing across it, used sparingly for the main action.",
+    "source": "magicuidesign/magicui",
+    "licence": "MIT",
+    "pinnedVersion": null,
+    "installMethod": "shadcn_registry",
+    "dependencies": [],
+    "weightKb": 3,
+    "motionLevel": 1,
+    "moodTags": [
+      "premium"
+    ],
+    "industryFit": {
+      "jewellery": 4,
+      "d2c_beauty": 3,
+      "saas": 3,
+      "hospitality": 3
+    },
+    "reducedMotionFallback": "A plain solid button with no highlight.",
+    "mobileBehaviour": "Same, with the highlight disabled to save battery.",
+    "previewImage": null,
+    "testLab": {
+      "lcpMs": null,
+      "cls": null,
+      "axeSerious": null,
+      "reducedMotionOk": null,
+      "viewportsOk": null,
+      "testedAt": null
+    },
+    "status": "candidate",
+    "statusReason": null,
+    "inspiration": null
+  },
+  {
+    "id": "border_beam",
+    "name": "Border beam",
+    "sectionType": "featured_products",
+    "description": "A light travels around the edge of a card to mark it as the recommended choice.",
+    "source": "magicuidesign/magicui",
+    "licence": "MIT",
+    "pinnedVersion": null,
+    "installMethod": "shadcn_registry",
+    "dependencies": [],
+    "weightKb": 3,
+    "motionLevel": 1,
+    "moodTags": [
+      "technical",
+      "premium"
+    ],
+    "industryFit": {
+      "saas": 4,
+      "electronics": 3,
+      "education": 3
+    },
+    "reducedMotionFallback": "A plain accent border.",
+    "mobileBehaviour": "Static border on small screens.",
+    "previewImage": null,
+    "testLab": {
+      "lcpMs": null,
+      "cls": null,
+      "axeSerious": null,
+      "reducedMotionOk": null,
+      "viewportsOk": null,
+      "testedAt": null
+    },
+    "status": "candidate",
+    "statusReason": null,
+    "inspiration": null
+  },
+  {
+    "id": "bento_grid",
+    "name": "Bento grid",
+    "sectionType": "services_grid",
+    "description": "Boxes of different sizes arranged in one block, so the important thing can be bigger.",
+    "source": "magicuidesign/magicui",
+    "licence": "MIT",
+    "pinnedVersion": null,
+    "installMethod": "shadcn_registry",
+    "dependencies": [],
+    "weightKb": 5,
+    "motionLevel": 0,
+    "moodTags": [
+      "modern",
+      "organised"
+    ],
+    "industryFit": {
+      "saas": 5,
+      "electronics": 4,
+      "agency": 4,
+      "d2c_beauty": 3,
+      "fitness": 3
+    },
+    "reducedMotionFallback": "No hover movement.",
+    "mobileBehaviour": "Collapses to a single column in priority order.",
+    "previewImage": null,
+    "testLab": {
+      "lcpMs": null,
+      "cls": null,
+      "axeSerious": null,
+      "reducedMotionOk": null,
+      "viewportsOk": null,
+      "testedAt": null
+    },
+    "status": "candidate",
+    "statusReason": null,
+    "inspiration": null
+  },
+  {
+    "id": "product_viewer_3d",
+    "name": "Three dimensional product viewer",
+    "sectionType": "featured_products",
+    "description": "Turn the product with your finger to see it from every side.",
+    "source": "@react-three/fiber",
+    "licence": "MIT",
+    "pinnedVersion": "9.3.0",
+    "installMethod": "npm",
+    "dependencies": [
+      "three",
+      "@react-three/fiber"
+    ],
+    "weightKb": 140,
+    "motionLevel": 2,
+    "moodTags": [
+      "technical",
+      "premium"
+    ],
+    "industryFit": {
+      "electronics": 5,
+      "automotive": 5,
+      "jewellery": 4,
+      "manufacturing": 4,
+      "interior_design": 3
+    },
+    "reducedMotionFallback": "A set of still photographs from several angles.",
+    "mobileBehaviour": "Loaded only on request, behind a tap, to protect data.",
+    "previewImage": null,
+    "testLab": {
+      "lcpMs": null,
+      "cls": null,
+      "axeSerious": null,
+      "reducedMotionOk": null,
+      "viewportsOk": null,
+      "testedAt": null
+    },
+    "status": "candidate",
+    "statusReason": null,
+    "inspiration": null
+  },
+  {
+    "id": "scene_three",
+    "name": "Three dimensional scene",
+    "sectionType": "hero",
+    "description": "A small interactive scene, used only where it genuinely explains the product.",
+    "source": "three",
+    "licence": "MIT",
+    "pinnedVersion": "0.182.0",
+    "installMethod": "npm",
+    "dependencies": [
+      "three"
+    ],
+    "weightKb": 130,
+    "motionLevel": 2,
+    "moodTags": [
+      "immersive",
+      "technical"
+    ],
+    "industryFit": {
+      "saas": 4,
+      "automotive": 4,
+      "electronics": 4,
+      "agency": 4,
+      "manufacturing": 3
+    },
+    "reducedMotionFallback": "A still render of the scene.",
+    "mobileBehaviour": "Replaced by a still image, since this is too heavy for mobile data.",
+    "previewImage": null,
+    "testLab": {
+      "lcpMs": null,
+      "cls": null,
+      "axeSerious": null,
+      "reducedMotionOk": null,
+      "viewportsOk": null,
+      "testedAt": null
+    },
+    "status": "candidate",
+    "statusReason": null,
+    "inspiration": null
+  },
+  {
+    "id": "react_bits_effects",
+    "name": "React Bits effects",
+    "sectionType": "gallery",
+    "description": "A collection of ready made animated effects.",
+    "source": "DavidHDev/react-bits",
+    "licence": "inspiration-only",
+    "pinnedVersion": null,
+    "installMethod": "our_own",
+    "dependencies": [],
+    "weightKb": 0,
+    "motionLevel": 1,
+    "moodTags": [
+      "varied"
+    ],
+    "industryFit": {},
+    "reducedMotionFallback": "Not applicable, parked.",
+    "mobileBehaviour": "Not applicable, parked.",
+    "previewImage": null,
+    "testLab": {
+      "lcpMs": null,
+      "cls": null,
+      "axeSerious": null,
+      "reducedMotionOk": null,
+      "viewportsOk": null,
+      "testedAt": null
+    },
+    "status": "parked",
+    "statusReason": "MIT plus Commons Clause. Commons Clause forbids selling software whose value derives substantially from it, and this product sells design generation, so the licence is not clearly commercial use. Never vendor.",
+    "inspiration": "Inspiration only. If we want one of these effects we rebuild it from scratch as our own MIT code."
+  },
+  {
+    "id": "aceternity_ui",
+    "name": "Aceternity UI components",
+    "sectionType": "gallery",
+    "description": "A library of animated marketing components.",
+    "source": "aceternity.com",
+    "licence": "inspiration-only",
+    "pinnedVersion": null,
+    "installMethod": "our_own",
+    "dependencies": [],
+    "weightKb": 0,
+    "motionLevel": 1,
+    "moodTags": [
+      "varied"
+    ],
+    "industryFit": {},
+    "reducedMotionFallback": "Not applicable, parked.",
+    "mobileBehaviour": "Not applicable, parked.",
+    "previewImage": null,
+    "testLab": {
+      "lcpMs": null,
+      "cls": null,
+      "axeSerious": null,
+      "reducedMotionOk": null,
+      "viewportsOk": null,
+      "testedAt": null
+    },
+    "status": "parked",
+    "statusReason": "No clear commercial use licence found at a verifiable source. Treated as inspiration only.",
+    "inspiration": "Inspiration only, rebuilt as our own licensed code."
+  },
+  {
+    "id": "twentyfirst_dev",
+    "name": "21st.dev components",
+    "sectionType": "gallery",
+    "description": "A registry of community built interface components.",
+    "source": "21st.dev",
+    "licence": "inspiration-only",
+    "pinnedVersion": null,
+    "installMethod": "our_own",
+    "dependencies": [],
+    "weightKb": 0,
+    "motionLevel": 1,
+    "moodTags": [
+      "varied"
+    ],
+    "industryFit": {},
+    "reducedMotionFallback": "Not applicable, parked.",
+    "mobileBehaviour": "Not applicable, parked.",
+    "previewImage": null,
+    "testLab": {
+      "lcpMs": null,
+      "cls": null,
+      "axeSerious": null,
+      "reducedMotionOk": null,
+      "viewportsOk": null,
+      "testedAt": null
+    },
+    "status": "parked",
+    "statusReason": "Mixed and per component licensing that we cannot verify in bulk. Treated as inspiration only.",
+    "inspiration": "Inspiration only, rebuilt as our own licensed code."
+  },
+  {
+    "id": "motionsites",
+    "name": "MotionSites patterns",
+    "sectionType": "gallery",
+    "description": "A paid library of website motion patterns.",
+    "source": "motionsites.com",
+    "licence": "inspiration-only",
+    "pinnedVersion": null,
+    "installMethod": "our_own",
+    "dependencies": [],
+    "weightKb": 0,
+    "motionLevel": 1,
+    "moodTags": [
+      "varied"
+    ],
+    "industryFit": {},
+    "reducedMotionFallback": "Not applicable, parked.",
+    "mobileBehaviour": "Not applicable, parked.",
+    "previewImage": null,
+    "testLab": {
+      "lcpMs": null,
+      "cls": null,
+      "axeSerious": null,
+      "reducedMotionOk": null,
+      "viewportsOk": null,
+      "testedAt": null
+    },
+    "status": "parked",
+    "statusReason": "Blocked by the owner until its licence is confirmed, because the site sells paid plans.",
+    "inspiration": "Inspiration only."
+  }
+]

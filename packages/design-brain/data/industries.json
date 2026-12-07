@@ -1,0 +1,452 @@
+[
+  {
+    "id": "interior_design",
+    "name": "Interior design and architecture",
+    "subIndustries": [
+      "Residential interiors",
+      "Commercial interiors",
+      "Turnkey design and build",
+      "Modular kitchens",
+      "Architecture practice"
+    ],
+    "audience": "Homeowners and developers planning a full fit out, usually once in a decade, spending a large sum on something they cannot see in advance.",
+    "buyingTrigger": "Handover of a new flat, a move, or a renovation that has been put off for years.",
+    "trustSignals": [
+      "Real finished project photos, not renders",
+      "Named projects with locations",
+      "A clear process with stages and timelines",
+      "Item wise quoting",
+      "The founder's face and credentials"
+    ],
+    "bestDirections": [
+      "calm_luxury",
+      "cinematic_showcase",
+      "editorial_minimal"
+    ]
+  },
+  {
+    "id": "real_estate",
+    "name": "Real estate",
+    "subIndustries": [
+      "Residential sales",
+      "Commercial leasing",
+      "Property management",
+      "Plots and land",
+      "Luxury homes"
+    ],
+    "audience": "Buyers and investors comparing a shortlist, who need to believe the listing is real and current.",
+    "buyingTrigger": "A life change: marriage, a new job, a growing family, or spare capital to place.",
+    "trustSignals": [
+      "Current availability and prices",
+      "Real photos and floor plans",
+      "Location and connectivity detail",
+      "Licence or registration number",
+      "Named agents who answer"
+    ],
+    "bestDirections": [
+      "trust_corporate",
+      "cinematic_showcase",
+      "calm_luxury"
+    ]
+  },
+  {
+    "id": "d2c_fashion",
+    "name": "D2C fashion and apparel",
+    "subIndustries": [
+      "Womenswear",
+      "Menswear",
+      "Ethnic wear",
+      "Footwear",
+      "Accessories"
+    ],
+    "audience": "Shoppers deciding in under a minute, mostly on a phone, often arriving from social media.",
+    "buyingTrigger": "A season, an occasion, a sale, or seeing the item on someone else.",
+    "trustSignals": [
+      "Clear sizing and fit",
+      "Easy returns stated up front",
+      "Real customer photos",
+      "Fast delivery promise",
+      "Secure payment marks"
+    ],
+    "bestDirections": [
+      "bold_commerce",
+      "editorial_minimal",
+      "playful_brand"
+    ]
+  },
+  {
+    "id": "d2c_beauty",
+    "name": "D2C beauty and personal care",
+    "subIndustries": [
+      "Skincare",
+      "Haircare",
+      "Cosmetics",
+      "Fragrance",
+      "Wellness supplements"
+    ],
+    "audience": "Buyers who read ingredients and reviews before trusting anything they put on their skin.",
+    "buyingTrigger": "A specific concern: acne, hair fall, ageing, or a recommendation they want to check.",
+    "trustSignals": [
+      "Full ingredient lists",
+      "Before and after with consent",
+      "Dermatologist or lab backing",
+      "Certifications",
+      "Reviews with photos"
+    ],
+    "bestDirections": [
+      "editorial_minimal",
+      "playful_brand",
+      "calm_luxury"
+    ]
+  },
+  {
+    "id": "d2c_food",
+    "name": "D2C food and beverage",
+    "subIndustries": [
+      "Packaged foods",
+      "Beverages",
+      "Gourmet and specialty",
+      "Health foods",
+      "Subscription boxes"
+    ],
+    "audience": "People buying something they will eat, so freshness and safety outrank design.",
+    "buyingTrigger": "A craving, a diet change, a gift, or running out of a staple.",
+    "trustSignals": [
+      "Sourcing and ingredients",
+      "Shelf life and storage",
+      "Food safety certification",
+      "Delivery speed and cold chain",
+      "Taste reviews"
+    ],
+    "bestDirections": [
+      "warm_hospitality",
+      "playful_brand",
+      "bold_commerce"
+    ]
+  },
+  {
+    "id": "electronics",
+    "name": "Electronics and gadgets",
+    "subIndustries": [
+      "Consumer electronics",
+      "Audio",
+      "Smart home",
+      "Computing",
+      "Mobile accessories"
+    ],
+    "audience": "Researchers who compare specifications across tabs and read reviews before buying.",
+    "buyingTrigger": "A device failing, a new release, or an upgrade they have been planning.",
+    "trustSignals": [
+      "Full specifications",
+      "Warranty and service network",
+      "Independent reviews",
+      "Comparison tables",
+      "Return window"
+    ],
+    "bestDirections": [
+      "tech_precision",
+      "bold_commerce",
+      "trust_corporate"
+    ]
+  },
+  {
+    "id": "jewellery",
+    "name": "Jewellery and luxury goods",
+    "subIndustries": [
+      "Fine jewellery",
+      "Fashion jewellery",
+      "Watches",
+      "Bridal",
+      "Bespoke commissions"
+    ],
+    "audience": "Buyers making an emotional purchase at a high price, who need certainty about authenticity.",
+    "buyingTrigger": "A wedding, an anniversary, a festival, or an investment decision.",
+    "trustSignals": [
+      "Hallmarking and certification",
+      "Material and carat detail",
+      "Buyback and exchange policy",
+      "Secure delivery",
+      "Heritage of the house"
+    ],
+    "bestDirections": [
+      "calm_luxury",
+      "cinematic_showcase",
+      "editorial_minimal"
+    ]
+  },
+  {
+    "id": "restaurant",
+    "name": "Restaurant and cafe",
+    "subIndustries": [
+      "Fine dining",
+      "Casual dining",
+      "Cafe and bakery",
+      "Cloud kitchen",
+      "Bar and lounge"
+    ],
+    "audience": "Hungry people deciding in minutes, usually on a phone, often already nearby.",
+    "buyingTrigger": "A meal time, a celebration, or a search for somewhere close.",
+    "trustSignals": [
+      "Menu with real prices",
+      "Real food photos",
+      "Opening hours and location",
+      "Table booking that works",
+      "Recent reviews"
+    ],
+    "bestDirections": [
+      "warm_hospitality",
+      "playful_brand",
+      "editorial_minimal"
+    ]
+  },
+  {
+    "id": "hospitality",
+    "name": "Hospitality and travel",
+    "subIndustries": [
+      "Hotels",
+      "Resorts",
+      "Homestays",
+      "Tour operators",
+      "Travel agencies"
+    ],
+    "audience": "Travellers comparing places to stay, who need to picture themselves there before booking.",
+    "buyingTrigger": "A planned trip, a holiday window, or an event in a city.",
+    "trustSignals": [
+      "Real room photos",
+      "Transparent pricing and taxes",
+      "Cancellation policy",
+      "Location and distances",
+      "Verified guest reviews"
+    ],
+    "bestDirections": [
+      "cinematic_showcase",
+      "warm_hospitality",
+      "calm_luxury"
+    ]
+  },
+  {
+    "id": "healthcare",
+    "name": "Healthcare and clinics",
+    "subIndustries": [
+      "Dental",
+      "Dermatology",
+      "Diagnostics",
+      "Physiotherapy",
+      "Specialist clinics"
+    ],
+    "audience": "Worried patients or their families, who want reassurance and a clear next step.",
+    "buyingTrigger": "A symptom, a referral, or a check up that can no longer be postponed.",
+    "trustSignals": [
+      "Doctor qualifications and registration",
+      "Treatments explained plainly",
+      "Clear appointment booking",
+      "Insurance accepted",
+      "Patient outcomes, not promises"
+    ],
+    "bestDirections": [
+      "trust_corporate",
+      "calm_luxury",
+      "editorial_minimal"
+    ]
+  },
+  {
+    "id": "professional_services",
+    "name": "Legal, finance and consulting",
+    "subIndustries": [
+      "Law firms",
+      "Chartered accountants",
+      "Wealth management",
+      "Management consulting",
+      "Insurance advisory"
+    ],
+    "audience": "Decision makers choosing who to trust with money or risk, often on a referral.",
+    "buyingTrigger": "A deadline, a dispute, a transaction, or a regulatory change.",
+    "trustSignals": [
+      "Named partners and credentials",
+      "Regulatory registration",
+      "Case results where permitted",
+      "Clear fee approach",
+      "Confidentiality stated"
+    ],
+    "bestDirections": [
+      "trust_corporate",
+      "editorial_minimal",
+      "tech_precision"
+    ]
+  },
+  {
+    "id": "education",
+    "name": "Education and coaching",
+    "subIndustries": [
+      "Test preparation",
+      "Skill courses",
+      "Schools",
+      "Universities",
+      "Corporate training"
+    ],
+    "audience": "Students and parents comparing outcomes, price and credibility.",
+    "buyingTrigger": "An exam cycle, an admission window, or a career change.",
+    "trustSignals": [
+      "Results and placement records",
+      "Faculty credentials",
+      "Syllabus and schedule",
+      "Fees stated plainly",
+      "Student testimonials"
+    ],
+    "bestDirections": [
+      "trust_corporate",
+      "playful_brand",
+      "editorial_minimal"
+    ]
+  },
+  {
+    "id": "saas",
+    "name": "SaaS and tech",
+    "subIndustries": [
+      "B2B SaaS",
+      "Developer tools",
+      "Fintech",
+      "Marketplaces",
+      "AI products"
+    ],
+    "audience": "Evaluators who want to understand the product in thirty seconds and try it themselves.",
+    "buyingTrigger": "A problem that has grown painful enough to pay to solve.",
+    "trustSignals": [
+      "A product view, not a stock photo",
+      "Clear pricing",
+      "Security and compliance",
+      "Integrations",
+      "Customer logos with permission"
+    ],
+    "bestDirections": [
+      "tech_precision",
+      "editorial_minimal",
+      "bold_commerce"
+    ]
+  },
+  {
+    "id": "agency",
+    "name": "Agency and creative studio",
+    "subIndustries": [
+      "Design studios",
+      "Marketing agencies",
+      "Film and production",
+      "Branding",
+      "Web development"
+    ],
+    "audience": "Clients judging the agency by the agency's own site, which is the proof of skill.",
+    "buyingTrigger": "A launch, a rebrand, or dissatisfaction with a current supplier.",
+    "trustSignals": [
+      "Real work with named clients",
+      "Measurable outcomes",
+      "The team behind it",
+      "Process and timeline",
+      "Awards where genuine"
+    ],
+    "bestDirections": [
+      "cinematic_showcase",
+      "editorial_minimal",
+      "playful_brand"
+    ]
+  },
+  {
+    "id": "fitness",
+    "name": "Fitness and wellness",
+    "subIndustries": [
+      "Gyms",
+      "Yoga studios",
+      "Personal training",
+      "Nutrition",
+      "Spas"
+    ],
+    "audience": "People starting over, who need to feel welcome rather than judged.",
+    "buyingTrigger": "A new year, a health scare, an event, or a photo they disliked.",
+    "trustSignals": [
+      "Real member transformations with consent",
+      "Trainer qualifications",
+      "Class timetable",
+      "Trial offer",
+      "Facility photos"
+    ],
+    "bestDirections": [
+      "warm_hospitality",
+      "bold_commerce",
+      "playful_brand"
+    ]
+  },
+  {
+    "id": "manufacturing",
+    "name": "Manufacturing, B2B and export",
+    "subIndustries": [
+      "Industrial equipment",
+      "Components",
+      "Contract manufacturing",
+      "Export houses",
+      "Raw materials"
+    ],
+    "audience": "Procurement teams checking capability, capacity and compliance before an enquiry.",
+    "buyingTrigger": "A tender, a supplier failure, or a new product line.",
+    "trustSignals": [
+      "Certifications such as ISO",
+      "Plant and capacity detail",
+      "Client and export markets",
+      "Quality process",
+      "Downloadable catalogue"
+    ],
+    "bestDirections": [
+      "trust_corporate",
+      "tech_precision",
+      "editorial_minimal"
+    ]
+  },
+  {
+    "id": "automotive",
+    "name": "Automotive",
+    "subIndustries": [
+      "Dealerships",
+      "Service centres",
+      "Car detailing",
+      "Spare parts",
+      "EV and charging"
+    ],
+    "audience": "Buyers and owners comparing models, prices and service quality.",
+    "buyingTrigger": "A purchase, a breakdown, a service due date, or an upgrade.",
+    "trustSignals": [
+      "Live stock and variants",
+      "On road pricing",
+      "Service network and warranty",
+      "Certified pre owned checks",
+      "Test drive booking"
+    ],
+    "bestDirections": [
+      "bold_commerce",
+      "tech_precision",
+      "trust_corporate"
+    ]
+  },
+  {
+    "id": "events",
+    "name": "Events and weddings",
+    "subIndustries": [
+      "Wedding planning",
+      "Corporate events",
+      "Venues",
+      "Photography",
+      "Catering"
+    ],
+    "audience": "Couples and organisers planning a once in a lifetime day, led by emotion and proof.",
+    "buyingTrigger": "An engagement, a date set, or a company milestone.",
+    "trustSignals": [
+      "Real event galleries",
+      "Packages and what is included",
+      "Venue capacity and dates",
+      "Vendor network",
+      "Client stories"
+    ],
+    "bestDirections": [
+      "cinematic_showcase",
+      "warm_hospitality",
+      "calm_luxury"
+    ]
+  }
+]

@@ -1,0 +1,146 @@
+[
+  {
+    "id": "navigation",
+    "name": "Navigation",
+    "purpose": "Get anywhere in one tap, and show where you are.",
+    "carriesKeyText": true
+  },
+  {
+    "id": "hero",
+    "name": "Hero",
+    "purpose": "The first screen: who you are and what to do next.",
+    "carriesKeyText": true
+  },
+  {
+    "id": "trust_bar",
+    "name": "Trust bar",
+    "purpose": "Logos, certifications or numbers that settle early doubt.",
+    "carriesKeyText": true
+  },
+  {
+    "id": "services_grid",
+    "name": "Services grid",
+    "purpose": "The range of what you do, scannable.",
+    "carriesKeyText": true
+  },
+  {
+    "id": "featured_products",
+    "name": "Featured products",
+    "purpose": "A curated handful, not the whole catalogue.",
+    "carriesKeyText": true
+  },
+  {
+    "id": "new_arrivals",
+    "name": "New arrivals",
+    "purpose": "What changed since the last visit.",
+    "carriesKeyText": true
+  },
+  {
+    "id": "collections",
+    "name": "Collections",
+    "purpose": "Group products the way customers think.",
+    "carriesKeyText": true
+  },
+  {
+    "id": "gallery",
+    "name": "Gallery",
+    "purpose": "Let the work speak, with real photographs.",
+    "carriesKeyText": false
+  },
+  {
+    "id": "before_after",
+    "name": "Before and after",
+    "purpose": "Show the change, which is the proof.",
+    "carriesKeyText": false
+  },
+  {
+    "id": "project_showcase",
+    "name": "Project showcase",
+    "purpose": "One project told properly.",
+    "carriesKeyText": true
+  },
+  {
+    "id": "process_steps",
+    "name": "Process steps",
+    "purpose": "What happens after they get in touch.",
+    "carriesKeyText": true
+  },
+  {
+    "id": "stats",
+    "name": "Stats",
+    "purpose": "Numbers that make the claim concrete.",
+    "carriesKeyText": true
+  },
+  {
+    "id": "testimonials",
+    "name": "Testimonials",
+    "purpose": "Other people saying it, which beats saying it yourself.",
+    "carriesKeyText": true
+  },
+  {
+    "id": "reviews",
+    "name": "Reviews",
+    "purpose": "Volume and recency of independent opinion.",
+    "carriesKeyText": true
+  },
+  {
+    "id": "team",
+    "name": "Team",
+    "purpose": "Real faces and credentials.",
+    "carriesKeyText": true
+  },
+  {
+    "id": "about_story",
+    "name": "About story",
+    "purpose": "Why the business exists, briefly.",
+    "carriesKeyText": true
+  },
+  {
+    "id": "cta_band",
+    "name": "Call to action band",
+    "purpose": "One clear next step, repeated at the right moments.",
+    "carriesKeyText": true
+  },
+  {
+    "id": "faq",
+    "name": "FAQ",
+    "purpose": "Answer the objection before it stops them.",
+    "carriesKeyText": true
+  },
+  {
+    "id": "pricing_table",
+    "name": "Pricing table",
+    "purpose": "What it costs and what is included.",
+    "carriesKeyText": true
+  },
+  {
+    "id": "blog_cards",
+    "name": "Blog cards",
+    "purpose": "Recent writing, as a sign of expertise.",
+    "carriesKeyText": true
+  },
+  {
+    "id": "contact_form",
+    "name": "Contact form",
+    "purpose": "The shortest honest path to an enquiry.",
+    "carriesKeyText": true
+  },
+  {
+    "id": "map_locations",
+    "name": "Map and locations",
+    "purpose": "Where you are, and how to get there.",
+    "carriesKeyText": true
+  },
+  {
+    "id": "whatsapp_bar",
+    "name": "WhatsApp or call bar",
+    "purpose": "One tap to a human, always reachable.",
+    "carriesKeyText": false
+  },
+  {
+    "id": "footer",
+    "name": "Footer",
+    "purpose": "Everything else, findable.",
+    "carriesKeyText": true
+  }
+]
