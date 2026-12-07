@@ -7,6 +7,7 @@ import { LiveAlerts } from "@/components/alerts/live-alerts";
 import type { AgentEventRow } from "@/lib/rows";
 import { KillSwitchBanner } from "@/components/kill-switch";
 import type { NotificationItem } from "@/components/notification-bell";
+import { designIsOn } from "@/components/design/load";
 import { SiteNav } from "@/components/site-nav";
 import { TopBar } from "@/components/top-bar";
 import { resolveWhiteLabel, whiteLabelStyle } from "@/lib/white-label";
@@ -116,7 +117,7 @@ export default async function SiteLayout({
           brand={{ name: brand.name, logoUrl: brand.logoUrl }}
         />
         <div className="mx-auto max-w-[1600px] px-4 md:px-6">
-          <SiteNav basePath={basePath} pendingApprovals={pending ?? 0} />
+          <SiteNav basePath={basePath} pendingApprovals={pending ?? 0} designEnabled={designIsOn(ctx.site)} />
         </div>
       </header>
       {/* Popups for the few moments on this site worth interrupting someone for. Every site gets these;

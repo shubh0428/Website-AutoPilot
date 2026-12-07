@@ -12,6 +12,7 @@ import {
   GitPullRequest,
   House,
   MessagesSquare,
+  Palette,
   Plug,
   Settings,
 } from "lucide-react";
@@ -27,12 +28,22 @@ export const NAV_ITEMS = [
   { href: "/changes", label: "Changes", icon: GitPullRequest },
   { href: "/facts", label: "Facts", icon: BookCheck },
   { href: "/content", label: "Content", icon: CalendarDays },
+  { href: "/design", label: "Design", icon: Palette },
   { href: "/connections", label: "Connections", icon: Plug },
   { href: "/reports", label: "Reports", icon: FileText },
   { href: "/settings", label: "Settings", icon: Settings },
 ] as const;
 
-export function SiteNav({ basePath, pendingApprovals }: { basePath: string; pendingApprovals: number }) {
+export function SiteNav({
+  basePath,
+  pendingApprovals,
+  designEnabled,
+}: {
+  basePath: string;
+  pendingApprovals: number;
+  /** The Design tab is switched on per site, so it only shows where it is switched on. */
+  designEnabled: boolean;
+}) {
   const pathname = usePathname();
   const activeRef = useRef<HTMLAnchorElement>(null);
 
@@ -44,7 +55,7 @@ export function SiteNav({ basePath, pendingApprovals }: { basePath: string; pend
   return (
     <nav aria-label="Site" className="-mx-4 overflow-x-auto px-4 [scrollbar-width:none] md:-mx-6 md:px-6">
       <ul className="flex gap-1">
-        {NAV_ITEMS.map((item) => {
+        {NAV_ITEMS.filter((item) => item.href !== "/design" || designEnabled).map((item) => {
           const href = `${basePath}${item.href}`;
           const active = item.href === "" ? pathname === basePath : pathname.startsWith(href);
           const Icon = item.icon;
