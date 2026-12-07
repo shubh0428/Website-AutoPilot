@@ -39,6 +39,23 @@ async function spentToday(siteId: string): Promise<number> {
   return (data ?? []).reduce((s, r) => s + Number(r.cost_usd ?? 0), 0);
 }
 
+/**
+ * What the design work alone has cost this site today. Design calls are far larger than the rest of
+ * the work, so they get their own ceiling on top of the site's daily budget: a runaway set of
+ * regenerations can then never eat the budget that keeps the site's SEO work running.
+ */
+async function designSpentToday(siteId: string): Promise<number> {
+  const since = new Date();
+  since.setUTCHours(0, 0, 0, 0);
+  const { data } = await db()
+    .from("agent_runs")
+    .select("cost_usd")
+    .eq("site_id", siteId)
+    .like("job_type", "design_%")
+    .gte("created_at", since.toISOString());
+  return (data ?? []).reduce((s, r) => s + Number(r.cost_usd ?? 0), 0);
+}
+
 export async function processRecord(
   queue: QueueName,
   rec: QueueRecord,
@@ -133,6 +150,21 @@ export async function processRecord(
       await setRun({
         status: "cancelled",
         error_plain: "Daily budget reached",
+        finished_at: new Date().toISOString(),
+      });
+      await client.rpc("archive_job", { _queue: queue, _msg_id: rec.msg_id });
+      return "dropped";
+    }
+    if (msg.job_type.startsWith("design_") && (await designSpentToday(site.id)) >= env.designDailyCap) {
+      await emitter.status(
+        "Composer",
+        "blocked",
+        "Today's design budget is used up. Design work carries on tomorrow.",
+        { blockedBy: "budget" },
+      );
+      await setRun({
+        status: "cancelled",
+        error_plain: "Daily design budget reached",
         finished_at: new Date().toISOString(),
       });
       await client.rpc("archive_job", { _queue: queue, _msg_id: rec.msg_id });

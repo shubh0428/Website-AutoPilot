@@ -16,6 +16,8 @@ export const env = {
   },
   pollMs: Number(process.env.WORKER_POLL_MS ?? 1000),
   dailyBudgetDefault: Number(process.env.DAILY_BUDGET_USD_DEFAULT ?? 5),
+  /** A ceiling on design work per site per day, on top of the site's own daily budget. */
+  designDailyCap: Number(process.env.DESIGN_DAILY_CAP_USD ?? 3),
   models: {
     strong: process.env.MODEL_STRONG ?? "claude-opus-5-5",
     mid: process.env.MODEL_MID ?? "claude-sonnet-5-5",
