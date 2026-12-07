@@ -63,15 +63,24 @@ export const contrastRatio = (a: string, b: string): number => {
 export const safePairs = (
   colours: string[],
 ): { background: string; text: string; ratio: number }[] => {
-  const palette = [...new Set([...colours, "#ffffff", "#000000"])];
-  const pairs: { background: string; text: string; ratio: number }[] = [];
+  const brand = new Set(colours.map((c) => c.toLowerCase()));
+  const palette = [...new Set([...colours.map((c) => c.toLowerCase()), "#ffffff", "#000000"])];
+  const pairs: { background: string; text: string; ratio: number; brandness: number }[] = [];
   for (const background of palette)
     for (const text of palette) {
       if (background === text) continue;
       const ratio = contrastRatio(background, text);
-      if (ratio >= 4.5) pairs.push({ background, text, ratio: Math.round(ratio * 10) / 10 });
+      if (ratio < 4.5) continue;
+      // A pair made of the client's own colours is worth more than pure black on white, which passes
+      // every test and looks like nobody chose it. Sorting on ratio alone pushed the brand's own
+      // pairing off the end of the list, so the only safe choices offered were black and white.
+      const brandness = (brand.has(background) ? 1 : 0) + (brand.has(text) ? 1 : 0);
+      pairs.push({ background, text, ratio: Math.round(ratio * 10) / 10, brandness });
     }
-  return pairs.sort((a, b) => b.ratio - a.ratio).slice(0, 12);
+  return pairs
+    .sort((a, b) => b.brandness - a.brandness || b.ratio - a.ratio)
+    .slice(0, 16)
+    .map(({ background, text, ratio }) => ({ background, text, ratio }));
 };
 
 /**
@@ -155,8 +164,12 @@ sends it back.
 6. Contrast. Use ONLY these combinations for text, which have been measured and pass. Any other pair
    will be rejected. Do not guess at a new one.
 ${pairLines || "- text #000000 on background #ffffff (contrast 21 to 1)"}
-   A tint of a background colour is fine as a panel, but the text on it must still be one of the colours
-   paired with that background above. Never put the accent colour on a light panel as body text.
+   This applies to EVERY surface that sits behind text, not just the page background. A band, a panel,
+   a card, a button, a footer, an overlay on a photograph: whichever of these holds text, its colour
+   must be exactly one of the background colours listed above, and the text on it exactly the colour
+   paired with it. Never invent a new shade to sit behind text, however close it looks. A mid grey
+   panel with pale text on it is the single most common reason a design is rejected.
+   Decoration that holds no text, a rule, a border, a block of colour, may be any brand tint you like.
 7. Anything that scrolls sideways, a carousel, a row of cards, any element with overflow set to auto or
    scroll, must be reachable by keyboard: give it tabindex="0" and an aria-label saying what it holds.
 8. If an element has an aria-label, that label must start with the words a person can actually see on

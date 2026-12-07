@@ -200,6 +200,11 @@ describe("the colour pairs a design may use", () => {
     expect(pairs.some((p) => p.text === "#39322d" && p.background === "#eee9e3")).toBe(true);
   });
 
+  it("never offers a pair that would fail, whatever the ranking", () => {
+    for (const p of safePairs(["#39322d", "#d4632b", "#eee9e3", "#1d1611", "#766a60"]))
+      expect(contrastRatio(p.background, p.text)).toBeGreaterThanOrEqual(4.5);
+  });
+
   it("never offers the warm accent on a cream panel, which is the pair that kept failing", () => {
     const pairs = safePairs(["#39322d", "#d4632b", "#eee9e3"]);
     expect(pairs.some((p) => p.text === "#d4632b" && p.background === "#eee9e3")).toBe(false);
@@ -207,5 +212,20 @@ describe("the colour pairs a design may use", () => {
 
   it("always has something to offer, even for a brand with no colours recorded", () => {
     expect(safePairs([]).length).toBeGreaterThan(0);
+  });
+
+  it("offers the brand's own pairing ahead of plain black on white", () => {
+    // Sorting on contrast alone pushed the client's own colours off the end, leaving only black and
+    // white, which passes every test and looks like nobody chose it.
+    const pairs = safePairs(["#39322d", "#d4632b", "#eee9e3", "#1d1611"]);
+    const brandFirst = pairs.findIndex((p) => p.text === "#39322d" && p.background === "#eee9e3");
+    const monoFirst = pairs.findIndex((p) => p.text === "#000000" || p.background === "#ffffff");
+    expect(brandFirst).toBeGreaterThanOrEqual(0);
+    expect(brandFirst).toBeLessThan(monoFirst);
+  });
+
+  it("offers a dark ground, which the boldest version needs", () => {
+    const pairs = safePairs(["#39322d", "#d4632b", "#eee9e3", "#1d1611"]);
+    expect(pairs.some((p) => p.background === "#1d1611")).toBe(true);
   });
 });
