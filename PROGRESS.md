@@ -137,3 +137,19 @@ Remote database: `DBURL=$(node scripts/lib/db-url.mjs)` (refuses anything that i
 **Built:** 8 step onboarding wizard (`/onboarding`, `/onboarding/[org]/[siteId]/[step]`, resumable, keys in Vault only, GitHub App install with signed state, database table map with grant SQL), billing page with Stripe Checkout and portal plus signed webhook (placeholder prices "Prices to be confirmed"), white label (agency plan, contrast checked accent, logo, domain), one click approval page `/approve/[token]` (hashed tokens, opening the page changes nothing), weekly reports and approvals by email (Resend) and WhatsApp (Meta Cloud API) with masked contacts, kill switch that pauses everything but safety rollbacks and turns the edge layer off, "Undo last 24 hours".
 
 **Acceptance:** `e2e/p9-onboarding.spec.ts` (a new user starts with only a URL, sees the free scan, skips or connects keys, confirms facts, sees the baseline and turns autopilot on without help), `p9-safety-messaging` 3 of 3 (kill switch, undo, delivery with approval links), billing and white label unit tests (23), Stripe webhook and approve link verified against the local stack. Real billing and messaging wait for keys (BLOCKERS 12 to 15).
+
+## P10 Design Studio
+
+**Spec:** `docs/design-studio/DESIGN_STUDIO.md` is the single source of truth, and `AGENTS.md` rule 11 points at it.
+
+**Built (Design Brain):** `packages/design-brain` with versioned seed files under `data/` and migration `20261207000003_design_brain.sql`. Seeded and live: 18 industries, 16 page types, 24 section types, 8 design directions each carrying its own banned list of machine made giveaways, 64 patterns (45 approved by the test lab, 15 candidates, 4 parked on licence grounds) and 198 page blueprints (90 approved across the 6 industries seeded in full, 108 drafts awaiting approval). The database refuses a pattern whose licence we may not ship, refuses to park one without a reason, and refuses to install anything marked inspiration only. `getDesignContext(siteId, pageType)` returns one object for a prompt, split into a cacheable static part and the small per client part.
+
+**Built (skills):** six vendored with their LICENSE and a pinned commit: Taste Skill, Hallmark, Impeccable, Vercel Web Interface Guidelines, Awesome DESIGN.md, Emil Kowalski skills. `packages/design-brain/skills/README.md` records which agent uses which, and that our design directions win when two skills disagree. React Bits, Aceternity UI, 21st.dev and MotionSites are inspiration only, each with its reason recorded in the database.
+
+**Built (agents):** `apps/worker/src/graphs/design`: Muse (reads the brand off the live site), Wayfinder (UX audit on 390, 768 and 1440), Composer and Animator (three options per page from the blueprint), Critic (scores and rejects before a client sees anything), Guard (speed, bot readability, accessibility, flashing, logo, licence), Curator and the test lab (proves a pattern before it is offered, parks it with the reason when it fails, stops at 6 GB of memory rather than being killed). Seven agents added to the registry under a new Design layer.
+
+**Built (client):** Design tab per site behind `sites.features.design`, brief chat, brand kit approval, recommendations with Pick, Mix and Not quite, and a showcase page that says "Not measured yet" rather than inventing a number. Design popups open the Design tab.
+
+**Cost:** `DESIGN_DAILY_CAP_USD`, default 3, counted per site per day across design jobs only, on top of the site's daily budget.
+
+**Proved on Cornelian:** brand kit drafted from the live site (real palette and fonts, $0.0104), UX audit found 11 real issues, 7 of them important, across three pages at no model cost, 45 patterns approved by the test lab.
