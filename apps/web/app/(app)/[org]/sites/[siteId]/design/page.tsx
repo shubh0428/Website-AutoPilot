@@ -59,7 +59,13 @@ export default async function DesignPage({ params }: { params: Promise<{ org: st
       {pages.length ? (
         <div className="flex flex-col gap-10">
           {pages.map((page) => (
-            <PageDesign key={page.pageType} siteId={siteId} page={page} canDecide={canAdmin(ctx.role)} />
+            <PageDesign
+              key={page.pageType}
+              siteId={siteId}
+              basePath={`/${org}/sites/${siteId}`}
+              page={page}
+              canDecide={canAdmin(ctx.role)}
+            />
           ))}
         </div>
       ) : (

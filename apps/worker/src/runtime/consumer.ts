@@ -43,6 +43,20 @@ async function spentToday(siteId: string): Promise<number> {
 const DESIGN_DRAFTING_JOBS: ReadonlySet<JobType> = new Set<JobType>(["design_brand", "design_compose"]);
 
 /**
+ * Jobs that never call a model.
+ *
+ * The daily budget exists to cap what a site spends on models, so a job that cannot spend anything has
+ * no business being stopped by it. Opening a pull request, auditing a page or testing a pattern were
+ * all being cancelled once the day's drafting had used the budget up, which left a client's own choice
+ * silently doing nothing.
+ */
+const NO_MODEL_JOBS: ReadonlySet<JobType> = new Set<JobType>([
+  "design_build",
+  "design_audit",
+  "design_curate",
+]);
+
+/**
  * What the design work alone has cost this site today. Design calls are far larger than the rest of
  * the work, so they get their own ceiling on top of the site's daily budget: a runaway set of
  * regenerations can then never eat the budget that keeps the site's SEO work running.
@@ -143,7 +157,8 @@ export async function processRecord(
       return "dropped";
     }
     const budget = Number(siteRow.daily_budget_usd ?? env.dailyBudgetDefault);
-    if (!URGENT_JOBS.has(msg.job_type) && (await spentToday(site.id)) >= budget) {
+    const gated = !URGENT_JOBS.has(msg.job_type) && !NO_MODEL_JOBS.has(msg.job_type);
+    if (gated && (await spentToday(site.id)) >= budget) {
       await emitter.status(
         "Conductor",
         "blocked",

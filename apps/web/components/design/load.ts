@@ -177,7 +177,9 @@ export async function loadDesignTab(sb: SupabaseClient, siteId: string): Promise
               : "Built from your brand kit and the plan for this page."),
           desktopUrl: r.screenshot_desktop ? (signed[r.screenshot_desktop] ?? null) : null,
           mobileUrl: r.screenshot_mobile ? (signed[r.screenshot_mobile] ?? null) : null,
-          previewUrl: r.preview_path ? (signed[r.preview_path] ?? null) : null,
+          // Served by our own route, not a storage link: Supabase answers text/plain for stored HTML,
+          // so a signed link shows the source code rather than the design.
+          hasPreview: Boolean(r.preview_path),
           status: r.status,
           designScore: typeof overall === "number" ? Math.round(overall * 10) / 10 : null,
           aiTells: r.ai_tells_found?.length ?? 0,

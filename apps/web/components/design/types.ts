@@ -72,7 +72,8 @@ export interface OptionView {
   reason: string;
   desktopUrl: string | null;
   mobileUrl: string | null;
-  previewUrl: string | null;
+  /** Whether a rendered page was stored, so the link can be offered. */
+  hasPreview: boolean;
   status: string;
   designScore: number | null;
   aiTells: number;

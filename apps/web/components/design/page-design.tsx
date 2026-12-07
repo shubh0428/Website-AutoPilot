@@ -54,10 +54,13 @@ function Shot({
  */
 export function PageDesign({
   siteId,
+  basePath,
   page,
   canDecide,
 }: {
   siteId: string;
+  /** This site's section of the dashboard, used to build the link to a rendered design. */
+  basePath: string;
   page: PageDesignView;
   canDecide: boolean;
 }) {
@@ -211,9 +214,9 @@ export function PageDesign({
                   tall
                 />
               </div>
-              {option.previewUrl ? (
+              {option.hasPreview ? (
                 <a
-                  href={option.previewUrl}
+                  href={`${basePath}/design/preview/${option.id}`}
                   target="_blank"
                   rel="noreferrer"
                   className="touch-target inline-flex h-6 items-center gap-1.5 self-start rounded-[8px] text-[13px] underline-offset-4 hover:underline"

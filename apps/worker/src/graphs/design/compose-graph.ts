@@ -79,7 +79,14 @@ export const composeGraph = async (ctx: JobContext): Promise<Record<string, unkn
     const mobile = option.screenshotMobile
       ? await storage.put("design", `${base}-mobile.png`, option.screenshotMobile, "image/png")
       : null;
-    const preview = await storage.put("design", `${base}.html`, option.html, "text/html");
+    // Stored with the charset so anything serving it directly gets it right. Our own route sets the
+    // header it needs anyway, because Supabase answers text/plain for stored HTML on purpose.
+    const preview = await storage.put(
+      "design",
+      `${base}.html`,
+      option.html,
+      "text/html; charset=utf-8",
+    );
 
     const { error } = await db.from("design_recommendations").insert({
       site_id: site.id,
