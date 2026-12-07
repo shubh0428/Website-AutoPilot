@@ -116,9 +116,19 @@ export const composeGraph = async (ctx: JobContext): Promise<Record<string, unkn
     stored.push(option.label);
   }
 
-  // Rejections are recorded too. A client never sees them, but we need to know what was refused.
+  // Rejections are recorded too, with the page itself kept. A client never sees them, but a refusal
+  // we cannot open is a refusal we can only guess about, and guessing cost two rebuilds.
   for (const reject of result.rejected) {
+    const rejectedPath = reject.html
+      ? await storage.put(
+          "design",
+          `${site.id}/design/${pageType}/rejected-${reject.label}-${Date.now()}.html`,
+          reject.html,
+          "text/html; charset=utf-8",
+        )
+      : null;
     await db.from("design_recommendations").insert({
+      preview_path: rejectedPath,
       site_id: site.id,
       run_id: ctx.runId,
       page_type: pageType,

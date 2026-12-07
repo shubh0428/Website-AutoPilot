@@ -158,7 +158,13 @@ export const readableText = async (
   }
 };
 
-/** Serious and critical accessibility problems. Any of either stops the design. */
+/**
+ * Serious and critical accessibility problems. Any of either stops the design.
+ *
+ * The summaries name the element and, for a contrast failure, the exact two colours. Reporting only
+ * "contrast problems" told nobody which colours to stop using, and left us guessing at the cause
+ * twice over. A rejection has to say enough to act on.
+ */
 export const accessibilityProblems = async (
   browser: Browser,
   html: string,
@@ -171,10 +177,24 @@ export const accessibilityProblems = async (
       .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
       .analyze();
     const bad = axe.violations.filter((v) => v.impact === "serious" || v.impact === "critical");
+
+    const summaries = bad.flatMap((v) =>
+      v.nodes.slice(0, 4).map((n) => {
+        const where = n.target.join(" ");
+        // axe states the two colours and the ratio inside its explanation; pull them out so the
+        // message names the actual problem rather than its category.
+        const detail = (n.failureSummary ?? "")
+          .split("\n")
+          .map((line) => line.trim())
+          .find((line) => /contrast|colour|color/i.test(line));
+        return detail ? `${v.help} at ${where}: ${detail}` : `${v.help} at ${where}`;
+      }),
+    );
+
     return {
       serious: bad.filter((v) => v.impact === "serious").length,
       critical: bad.filter((v) => v.impact === "critical").length,
-      summaries: bad.map((v) => v.help),
+      summaries: [...new Set(summaries)].slice(0, 8),
     };
   } finally {
     await context.close();
