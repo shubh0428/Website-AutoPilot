@@ -29,6 +29,9 @@ export const testPageHtml = (pattern: Pattern, body: string): string => `<!docty
   :root { color-scheme: light; }
   * { box-sizing: border-box; }
   body { margin: 0; font-family: system-ui, sans-serif; color: #111; background: #fff; }
+  /* The base any real page has. Without it every image overflows a phone and the lab would blame the
+     pattern for the harness's own mistake. */
+  img, svg, video, canvas { max-width: 100%; height: auto; display: block; }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after {
       animation-duration: 0.01ms !important;
