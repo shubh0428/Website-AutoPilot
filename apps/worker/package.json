@@ -26,7 +26,8 @@
     "pngjs": "7.0.0",
     "sharp": "0.35.5",
     "tsx": "4.23.15",
-    "zod": "4.6.7"
+    "zod": "4.6.7",
+    "@autopilot/design-brain": "workspace:*"
   },
   "devDependencies": {
     "@types/pngjs": "6.0.5"

@@ -134,6 +134,49 @@ const GLYPHS: Record<AgentName, React.ReactNode> = {
       <path d="M8.5 15h7M6 9h12" />
     </>
   ),
+  // The Design Studio team.
+  Muse: (
+    <>
+      <circle cx="8.5" cy="8.5" r="4.5" />
+      <path d="M12 12.5l7.5 7.5M14.5 7.5h5M17 5v5" />
+    </>
+  ),
+  Wayfinder: (
+    <>
+      <path d="M12 3l9 18-9-4-9 4z" />
+      <path d="M12 7v6" />
+    </>
+  ),
+  Composer: (
+    <>
+      <path d="M3.5 4.5h17v15h-17z" />
+      <path d="M3.5 9.5h17M9 9.5v10" />
+    </>
+  ),
+  Animator: (
+    <>
+      <path d="M3 17c4-10 14-10 18 0" />
+      <circle cx="6" cy="14" r="1.6" />
+      <circle cx="18" cy="14" r="1.6" />
+    </>
+  ),
+  Critic: (
+    <>
+      <path d="M12 3.5l2.6 5.6 6 .7-4.5 4.2 1.2 6-5.3-3-5.3 3 1.2-6-4.5-4.2 6-.7z" />
+    </>
+  ),
+  Guard: (
+    <>
+      <path d="M12 3l7.5 3v6c0 4.5-3 7.5-7.5 9-4.5-1.5-7.5-4.5-7.5-9V6z" />
+      <path d="M9 12l2.2 2.2L15.5 10" />
+    </>
+  ),
+  Builder: (
+    <>
+      <path d="M13.5 4.5l6 6-9 9H4.5v-6z" />
+      <path d="M11 7l6 6" />
+    </>
+  ),
 };
 
 export function AgentGlyph({

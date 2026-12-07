@@ -112,7 +112,7 @@ export interface RenderOutput {
  */
 let sharedBrowser: Promise<Browser> | null = null;
 
-async function sharedChromium(): Promise<Browser> {
+export async function sharedChromium(): Promise<Browser> {
   const existing = sharedBrowser;
   if (existing) {
     const b = await existing.catch(() => null);

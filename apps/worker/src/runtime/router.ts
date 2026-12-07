@@ -12,6 +12,8 @@ import { deliverGraph } from "../graphs/deliver";
 import { triggersHandlers } from "../graphs/p7-triggers";
 import { buildersHandlers } from "../graphs/p7-builders";
 import { growthHandlers } from "../graphs/p7-growth";
+import { museGraph } from "../graphs/design/muse";
+import { curatorGraph } from "../graphs/design/curator";
 
 const handlers: Partial<Record<JobType, JobHandler>> = {
   demo: demoGraph,
@@ -25,6 +27,8 @@ const handlers: Partial<Record<JobType, JobHandler>> = {
   oracle_panel: oracleGraph,
   content: contentGraph,
   deliver: deliverGraph,
+  design_brand: museGraph,
+  design_curate: curatorGraph,
   ...triggersHandlers,
   ...buildersHandlers,
   ...growthHandlers,

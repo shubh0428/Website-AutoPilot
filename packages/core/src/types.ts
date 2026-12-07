@@ -116,7 +116,15 @@ export type AgentName =
   | "Herald"
   | "Judge"
   | "Courier"
-  | "Sentinel";
+  | "Sentinel"
+  // The Design Studio team (docs/design-studio/DESIGN_STUDIO.md).
+  | "Muse"
+  | "Wayfinder"
+  | "Composer"
+  | "Animator"
+  | "Critic"
+  | "Guard"
+  | "Builder";
 
 export type AgentEventKind =
   | "status"
@@ -171,7 +179,7 @@ export interface ToolCallPayload {
   code?: { path: string; language?: string; snippet: string };
 }
 
-export type AgentLayer = "command" | "sense" | "diagnose" | "fix" | "grow" | "ship";
+export type AgentLayer = "command" | "sense" | "diagnose" | "fix" | "grow" | "ship" | "design";
 
 export interface Agent<I, O> {
   name: AgentName;

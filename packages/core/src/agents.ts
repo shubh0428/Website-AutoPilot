@@ -39,6 +39,12 @@ export const LAYERS: readonly LayerMeta[] = [
     purpose: "Checks, publishes and watches every change",
     color: "#2DD4BF",
   },
+  {
+    id: "design",
+    label: "Design",
+    purpose: "Redesigns pages on brand, and proves the change did no harm",
+    color: "#FB923C",
+  },
 ] as const;
 
 export const ALL_RULES = Array.from({ length: 32 }, (_, i) => `R${String(i + 1).padStart(3, "0")}`);
@@ -219,6 +225,62 @@ export const AGENTS: readonly AgentMeta[] = [
     job: "Watches the live site and rolls back anything that breaks",
     owns: ALL_RULES,
     tools: "Daily crawl diff, uptime and Core Web Vitals monitoring, one click rollback",
+  },
+  {
+    name: "Muse",
+    layer: "design",
+    subtitle: "Reads the brand",
+    job: "Works out the brand from the site you already have, and drafts it for you to check",
+    owns: [],
+    tools: "Page reader, colour and type extraction, logo detection",
+  },
+  {
+    name: "Wayfinder",
+    layer: "design",
+    subtitle: "Audits the experience",
+    job: "Checks the key pages on phone, tablet and desktop and ranks what gets in the way",
+    owns: [],
+    tools: "Playwright on three screen sizes, Hallmark audit rules, Vercel interface guidelines",
+  },
+  {
+    name: "Composer",
+    layer: "design",
+    subtitle: "Designs the page",
+    job: "Builds three real options for a page from the blueprint for your industry",
+    owns: [],
+    tools: "Design Brain retrieval, sandbox rendering, screenshots",
+  },
+  {
+    name: "Animator",
+    layer: "design",
+    subtitle: "Adds the movement",
+    job: "Adds the movement a design needs, and a still version for anyone who wants less",
+    owns: [],
+    tools: "GSAP, Lenis, reduced motion fallbacks",
+  },
+  {
+    name: "Critic",
+    layer: "design",
+    subtitle: "Judges the design",
+    job: "Scores every option and rejects anything we would be embarrassed to show you",
+    owns: [],
+    tools: "Taste rules, machine made giveaway detection, brand kit checks",
+  },
+  {
+    name: "Guard",
+    layer: "design",
+    subtitle: "Protects the basics",
+    job: "Stops any design that would slow the site, hide text or lock people out",
+    owns: [],
+    tools: "Core Web Vitals, axe accessibility, bot readability, reduced motion",
+  },
+  {
+    name: "Builder",
+    layer: "design",
+    subtitle: "Turns it into code",
+    job: "Turns the design you chose into a pull request with a preview to look at",
+    owns: [],
+    tools: "Code generation, GitHub pull requests through Courier, Vercel previews",
   },
 ] as const;
 

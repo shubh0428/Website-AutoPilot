@@ -30,6 +30,12 @@ export const JOB_TYPES = [
   "learning",
   "pr_guard",
   "deliver",
+  // Design Studio (docs/design-studio/DESIGN_STUDIO.md).
+  "design_brand",
+  "design_audit",
+  "design_compose",
+  "design_build",
+  "design_curate",
 ] as const;
 export type JobType = (typeof JOB_TYPES)[number];
 
@@ -59,6 +65,11 @@ export const JOB_QUEUE: Record<JobType, QueueName> = {
   learning: "report",
   pr_guard: "webhook",
   deliver: "report",
+  design_brand: "diagnose",
+  design_audit: "diagnose",
+  design_compose: "fix",
+  design_build: "fix",
+  design_curate: "oracle",
 };
 
 /** Jobs that write to a client site take the per site lock (one write job per site at a time). */

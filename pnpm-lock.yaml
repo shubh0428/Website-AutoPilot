@@ -336,6 +336,9 @@ importers:
       '@autopilot/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@autopilot/design-brain':
+        specifier: workspace:*
+        version: link:../../packages/design-brain
       '@autopilot/rules':
         specifier: workspace:*
         version: link:../../packages/rules
