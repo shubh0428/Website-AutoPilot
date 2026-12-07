@@ -1,0 +1,68 @@
+Autopilot worker: migration record
+Taken 2026-12-07 07:07 UTC from the OLD host before it was stopped.
+
+OLD (keep stopped for 7 days as the way back, do not delete)
+  account        shubh@lancemart.org
+  workspace      Shubh Diwedi's Projects (trial)
+  project        meticulous-reprieve   132d6094-0630-439c-bc1c-b684f6e337f2
+  environment    production            d9c3a922-fdd0-405d-8ec2-1565bdfa91d1
+  service        @autopilot/worker     9c362ae7-d080-413f-9a90-2682e0a89742
+  instance       2066c300-95b1-4409-953e-89ce526816c6
+  public URL     https://autopilotworker-production-659d42f4.up.railway.app
+
+Service settings as found
+  root directory        (none, repo root)
+  build command         (none)
+  start command         pnpm --filter @autopilot/worker start
+  builder               RAILPACK on the service, overridden per deploy by railway.json
+  healthcheck path      (none on the service; railway.json sets /health)
+  healthcheck timeout   (none)
+  region                (none, Railway default)
+  replicas              (none, default 1)
+  restart policy        ON_FAILURE, max 10 retries
+  watch patterns        (cleared earlier so shared packages redeploy)
+  cron schedule         (none)
+  sleep when idle       false
+  volumes               none
+  custom domains        none
+  source repo           shubh0428/Website-AutoPilot
+
+Effective build config comes from railway.json at the repo root
+  builder          DOCKERFILE
+  dockerfilePath   apps/worker/Dockerfile
+  healthcheckPath  /health
+  restartPolicy    ON_FAILURE, 10 retries
+  watchPatterns    apps/worker/**, packages/**, package.json, pnpm-lock.yaml,
+                   pnpm-workspace.yaml, railway.json
+  The new service builds from the same repo, so it inherits all of this.
+
+Variables: 26 total, 11 provided by Railway, 15 ours (see .env.migration).
+
+HOW TO BRING THE OLD WORKER BACK
+  railway logout && railway login            (pick shubh@lancemart.org)
+  railway link --project meticulous-reprieve --environment production --service "@autopilot/worker"
+  railway redeploy --service "@autopilot/worker" --yes
+  Then confirm: curl https://autopilotworker-production-659d42f4.up.railway.app/health
+  If the new worker is live at the same time, stop it first. Never two at once.
+
+NEW (target)
+  workspace      ReoClaw Admin's (Hobby)
+  project        beautiful-wisdom   8ea97889-9009-428b-8b8a-8fd8a829e1e7
+  service        Website-AutoPilot
+  environment    production
+
+MIGRATION COMPLETED 2026-12-07 07:49 UTC
+  NEW service   Website-AutoPilot  0df30f21-e876-4b4a-9b30-e48393ee3308
+  NEW env       production         58d93d02-e7c8-4d86-b7ac-94675ebf14b2
+  NEW URL       https://website-autopilot-production.up.railway.app
+  Deployment    fbca68c0-a847-4fd4-8638-888034cb92c9  SUCCESS
+
+  Config set explicitly on the service, not left to railway.json:
+    dockerfilePath   apps/worker/Dockerfile
+    startCommand     pnpm --filter @autopilot/worker start
+    healthcheckPath  /health
+    restartPolicy    ON_FAILURE, 10 retries
+    watchPatterns    apps/worker/**, packages/**, package.json, pnpm-lock.yaml,
+                     pnpm-workspace.yaml, railway.json
+
+  Reminder: delete the OLD project meticulous-reprieve on or after 2026-12-14.

@@ -28,3 +28,6 @@ supabase/.branches/
 *service-account*.json
 *-credentials.json
 .secrets/
+
+# Local only: variables copied between hosts during a migration. Never committed.
+.env.migration
