@@ -1,5 +1,5 @@
 // Queue consumer: reads pgmq, runs the graph for each job, records the outcome.
-import { jobMessageSchema, WRITE_JOBS, type Db, type QueueName } from "@autopilot/core";
+import { jobMessageSchema, WRITE_JOBS, type Db, type JobType, type QueueName } from "@autopilot/core";
 import { db } from "../supabase";
 import { env } from "../env";
 import type { JobContext } from "./context";
@@ -38,6 +38,9 @@ async function spentToday(siteId: string): Promise<number> {
     .gte("created_at", since.toISOString());
   return (data ?? []).reduce((s, r) => s + Number(r.cost_usd ?? 0), 0);
 }
+
+/** The design jobs that call a model. The rest of the design work costs nothing to run. */
+const DESIGN_DRAFTING_JOBS: ReadonlySet<JobType> = new Set<JobType>(["design_brand", "design_compose"]);
 
 /**
  * What the design work alone has cost this site today. Design calls are far larger than the rest of
@@ -164,7 +167,10 @@ export async function processRecord(
         ? null
         : Number(siteRow.design_daily_cap_usd);
     const designCap = siteDesignCap ?? env.designDailyCap;
-    if (msg.job_type.startsWith("design_") && (await designSpentToday(site.id)) >= designCap) {
+    // The cap exists to limit what the design work spends on models, so it only stops the jobs that
+    // actually draft with one. Opening a pull request, auditing a page or testing a pattern costs
+    // nothing, and blocking those would strand work that has already been paid for.
+    if (DESIGN_DRAFTING_JOBS.has(msg.job_type) && (await designSpentToday(site.id)) >= designCap) {
       await emitter.status(
         "Composer",
         "blocked",
