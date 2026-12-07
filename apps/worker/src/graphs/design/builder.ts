@@ -224,7 +224,8 @@ export const builderGraph = async (ctx: JobContext): Promise<Record<string, unkn
     await db
       .from("design_recommendations")
       .update({
-        status: "built",
+        // A rehearsal leaves the option exactly as it was, so it can still be picked for real.
+        status: input.dryRun ? rec.status : "built",
         guardrails: {
           ...(rec.guardrails as Record<string, unknown>),
           prUrl: pr.url,
