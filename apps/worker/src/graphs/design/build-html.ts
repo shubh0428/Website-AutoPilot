@@ -220,7 +220,7 @@ export const buildOptionHtml = async (
           "invent facts about a business. You never use an em dash or an en dash. You reply with the " +
           "two delimited blocks you are asked for and nothing else.",
         prompt: sectionPrompt(context, option, section, patternId, facts, written),
-        maxTokens: 3000,
+        maxTokens: 5000,
       },
       ctx.signal,
     );

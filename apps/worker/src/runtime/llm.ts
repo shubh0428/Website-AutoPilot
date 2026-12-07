@@ -37,12 +37,23 @@ class AnthropicLLM implements LLM {
       {
         model: this.model,
         max_tokens: req.maxTokens ?? 1024,
+        // These models think before answering unless told not to, and that thinking is billed as
+        // output and counts against max_tokens. Left on, a request for a page of markup spent its
+        // whole budget thinking and came back with a thinking block and no text at all, which looked
+        // for all the world like the model refusing the prompt. "between_tools" is how this model is
+        // told not to think ahead of its answer; "disabled" is rejected by the API.
+        thinking: { type: "between_tools" },
         system: `${req.system}\n\n${UNTRUSTED_RULE}`,
         messages: [{ role: "user", content: req.prompt }],
       },
       { signal },
     );
     const text = res.content.map((c) => (c.type === "text" ? c.text : "")).join("");
+    // An empty reply is always a fault worth naming, never an answer worth passing on.
+    if (!text.trim())
+      throw new Error(
+        `${this.model} returned no text (stop reason ${res.stop_reason}, ${res.usage.output_tokens} output tokens)`,
+      );
     const [pin, pout] = PRICES[this.model] ?? [15, 75];
     const out: LLMResponse = {
       text: stripDashes(text),
