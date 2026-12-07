@@ -24,19 +24,21 @@ import {
 // photograph can report its main paint well after two seconds, which read as "never appeared" and
 // failed a page that was in fact fast.
 const READ_VITALS_LIVE = `new Promise((resolve) => {
-  let lcp = null, cls = 0, quiet = null;
-  const done = () => resolve({ lcpMs: lcp, cls });
-  // Settle: finish once nothing has painted for a second, or after eight seconds whichever is first.
-  const restart = () => { if (quiet) clearTimeout(quiet); quiet = setTimeout(done, 1000); };
+  let lcp = null, cls = 0, quiet = null, finished = false;
+  const done = () => { if (!finished) { finished = true; resolve({ lcpMs: lcp, cls }); } };
+  // The quiet countdown only begins once something has actually painted. Starting it straight away
+  // meant a page whose first paint took over a second was reported as never having painted at all,
+  // which failed a gallery of large photographs for being slow when it was simply still loading.
+  const settle = () => { if (quiet) clearTimeout(quiet); quiet = setTimeout(done, 1200); };
   new PerformanceObserver((list) => {
     const e = list.getEntries(); const last = e[e.length - 1];
-    if (last) { lcp = last.startTime; restart(); }
+    if (last) { lcp = last.startTime; settle(); }
   }).observe({ type: "largest-contentful-paint", buffered: true });
   new PerformanceObserver((list) => {
     for (const entry of list.getEntries()) if (!entry.hadRecentInput) cls += entry.value;
   }).observe({ type: "layout-shift", buffered: true });
-  restart();
-  setTimeout(done, 8000);
+  // A hard stop, so a page that genuinely never paints still reports rather than hanging.
+  setTimeout(done, 15000);
 })`;
 
 /** Measures a page that is actually on the web, rather than markup we hold in memory. */
@@ -55,12 +57,13 @@ const measureLive = async (
       const res = await page.goto(url, { waitUntil: "load", timeout: 45_000 });
       if (res && looksProtected(res.status(), res.headers()))
         throw new ProtectedPreviewError(PROTECTED_PREVIEW_MESSAGE);
-      // Pictures below the fold load lazily and can carry the main paint, so the page is scrolled
-      // once before measuring, the way a visitor would.
-      await page.evaluate(`window.scrollTo(0, document.body.scrollHeight)`);
-      await page.waitForTimeout(500);
-      await page.evaluate(`window.scrollTo(0, 0)`);
-      return (await page.evaluate(READ_VITALS_LIVE)) as { lcpMs: number | null; cls: number | null };
+      // Measure first, while the page is still as a visitor finds it. Scrolling before measuring
+      // counts a picture that was never on screen as the main content.
+      const vitals = (await page.evaluate(READ_VITALS_LIVE)) as {
+        lcpMs: number | null;
+        cls: number | null;
+      };
+      return vitals;
     } finally {
       await context.close();
     }
@@ -319,6 +322,9 @@ export const builderGraph = async (ctx: JobContext): Promise<Record<string, unkn
         .map((f) => `- ${f}`)
         .join("\n")}`,
     );
+    // Closed as well as commented. A pull request nobody will ever merge is clutter on a client's
+    // repository, and leaving it open invites somebody to merge a design we rejected.
+    await platform.github.closePullRequest(platform.repo, pr.number);
     await e.emit(
       "Guard",
       "error",
