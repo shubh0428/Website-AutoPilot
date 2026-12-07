@@ -12,6 +12,7 @@ These rules come from section 28 of `AUTOPILOT_CORE_BUILD_SPEC.md`. They are not
 8. Every claim shown to a client carries evidence and a VERIFIED or ESTIMATED label.
 9. When unsure about a destructive or external action (merging to a client's production branch, sending a message, deleting data), stop and ask the owner.
 10. Every agent event is read by the client whose site it names. When you emit something that is our engineering rather than an action on their site, work spanning every client, a check on one of our suppliers, anything a client did not ask for, pass `internal: true` to `emit` or `status`. Global jobs are attached to one client's site so they have somewhere to run, so without the flag our housekeeping appears on that client's dashboard. Flagged events stay out of the popups and the Live Console.
+11. Design changes follow `docs/design-studio/DESIGN_STUDIO.md`; no client repo merge without approval; licence allowlist applies.
 
 ## How this repo is put together
 
