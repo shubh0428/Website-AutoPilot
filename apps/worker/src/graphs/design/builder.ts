@@ -13,6 +13,12 @@ import { platformFor } from "../../ship/platform";
 import { sharedChromiumForDesign } from "./browser";
 import { accessibilityProblems, checkGuardrails, readableText, type Baseline } from "./guard";
 import { MOBILE_PROFILE } from "./testlab";
+import {
+  PROTECTED_PREVIEW_MESSAGE,
+  ProtectedPreviewError,
+  looksProtected,
+  previewHeaders,
+} from "../../ship/preview-access";
 
 const READ_VITALS_LIVE = `new Promise((resolve) => {
   let lcp = null, cls = 0;
@@ -30,18 +36,30 @@ const measureLive = async (
   url: string,
 ): Promise<{ lcpMs: number | null; cls: number | null; botWordCount: number; headingCount: number }> => {
   const browser = await sharedChromiumForDesign();
+  // A client can require a Vercel login on previews. Without the bypass header every measurement here
+  // would be taken against the login page, which is how a redesign came back as three words long.
+  const headers = previewHeaders(url);
+
   const vitals = await (async () => {
-    const context = await browser.newContext(MOBILE_PROFILE);
+    const context = await browser.newContext({ ...MOBILE_PROFILE, extraHTTPHeaders: headers });
     try {
       const page = await context.newPage();
-      await page.goto(url, { waitUntil: "load", timeout: 45_000 });
+      const res = await page.goto(url, { waitUntil: "load", timeout: 45_000 });
+      if (res && looksProtected(res.status(), res.headers()))
+        throw new ProtectedPreviewError(PROTECTED_PREVIEW_MESSAGE);
       return (await page.evaluate(READ_VITALS_LIVE)) as { lcpMs: number | null; cls: number | null };
     } finally {
       await context.close();
     }
   })();
-  // Read the words a crawler sees from the served HTML, with scripts off.
-  const html = await (await fetch(url)).text();
+
+  // The words a crawler sees, read from the served HTML with scripts off.
+  // Redirects are followed: Vercel answers a clean url redirect for a .html path, which is not
+  // protection and must not be mistaken for it.
+  const res = await fetch(url, { headers, redirect: "follow" });
+  if (looksProtected(res.status, Object.fromEntries(res.headers)))
+    throw new ProtectedPreviewError(PROTECTED_PREVIEW_MESSAGE);
+  const html = await res.text();
   const readable = await readableText(browser, html);
   return { ...vitals, botWordCount: readable.botWordCount, headingCount: readable.headingCount };
 };
@@ -144,8 +162,10 @@ export const builderGraph = async (ctx: JobContext): Promise<Record<string, unkn
   });
 
   const pr = await platform.github.getPullRequest(platform.repo, Number(preview.draftRef));
+  // Without the extension: Vercel serves the file at the clean address and redirects the .html one,
+  // and a redirect at the start of every measurement is noise we do not need.
   const previewUrl = preview.previewUrl
-    ? `${preview.previewUrl.replace(/\/$/, "")}/design-preview/${slug}.html`
+    ? `${preview.previewUrl.replace(/\/$/, "")}/design-preview/${slug}`
     : null;
 
   await db
