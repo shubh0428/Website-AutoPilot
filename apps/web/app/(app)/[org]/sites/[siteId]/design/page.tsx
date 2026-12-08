@@ -3,10 +3,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import type { PageStructure } from "@autopilot/core";
-import { canAdmin, canApprove, requireSite } from "@/lib/auth";
+import { canAdmin, requireSite } from "@/lib/auth";
 import { supabaseServer } from "@/lib/supabase/server";
 import { BrandKit } from "@/components/design/brand-kit";
-import { DesignBrief } from "@/components/design/brief";
 import { designIsOn, loadDesignTab, loadImageKey } from "@/components/design/load";
 import { ImageKey } from "@/components/design/image-key";
 import { PageDesign } from "@/components/design/page-design";
@@ -76,8 +75,8 @@ export default async function DesignPage({
         </Link>
       </div>
 
-      <DesignBrief siteId={siteId} canStart={canApprove(ctx.role)} />
-
+      {/* The old single question chat is gone. Each page now has its own brief in its own tab, so
+          leaving a second one here put two different briefs on the same screen. */}
       <Suspense fallback={<BrandSkeleton />}>
         <BrandAndKey org={org} siteId={siteId} canEdit={canAdmin(ctx.role)} />
       </Suspense>

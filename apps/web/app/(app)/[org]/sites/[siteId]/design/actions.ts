@@ -163,40 +163,6 @@ export async function saveMix(
   return { ok: true };
 }
 
-/**
- * The brief chat's model call. Another agent wires this to the brief model (DESIGN_MODEL_CHAT) so it
- * can ask a follow up in the client's own words. Until then the chat asks the written questions,
- * which collect the same brief.
- */
-export async function draftBriefFollowUp(
-  _siteId: string,
-  _answers: { question: string; answer: string }[],
-): Promise<{ question: string | null }> {
-  return { question: null };
-}
-
-/** Sends the brief to the design team: Muse reads the brand first, then the pages are designed. */
-export async function startDesignBrief(
-  siteId: string,
-  answers: { question: string; answer: string }[],
-): Promise<DesignResult> {
-  const brief = answers
-    .map((a) => ({ question: a.question.slice(0, 200), answer: a.answer.trim().slice(0, 1000) }))
-    .filter((a) => a.answer);
-  if (!brief.length) return { ok: false, error: "Answer at least one question before you send the brief." };
-
-  const sb = await supabaseServer();
-  const { error } = await sb.rpc("request_job", {
-    _site: siteId,
-    _job_type: "design_brand",
-    _input: { brief },
-  });
-  if (error)
-    return { ok: false, error: plainError(error.message, "Your brief could not be sent. Try again.") };
-  revalidatePath(PAGE, "page");
-  return { ok: true };
-}
-
 // ---------------------------------------------------------------------------------------------------------
 // The site owner's image generation key
 // ---------------------------------------------------------------------------------------------------------
