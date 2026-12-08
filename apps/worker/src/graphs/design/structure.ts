@@ -38,8 +38,36 @@ const READ_STRUCTURE = `(() => {
     return out.length ? out : candidates;
   })();
 
+  // A picture is not always an img tag. Plenty of sites paint their best photography as a CSS
+  // background, and reading only img tags reported pages full of photographs as having none.
+  const picturesIn = (el) => {
+    const out = [];
+    for (const img of Array.from(el.querySelectorAll("img"))) {
+      const src = img.currentSrc || img.src;
+      if (src && !src.startsWith("data:")) out.push({ src, alt: img.getAttribute("alt") || "",
+        width: img.naturalWidth || null, height: img.naturalHeight || null, bytes: null });
+    }
+    for (const node of [el].concat(Array.from(el.querySelectorAll("*"))).slice(0, 200)) {
+      const bg = getComputedStyle(node).backgroundImage;
+      if (!bg || bg === "none") continue;
+      // Everything between the brackets, with any quotes trimmed afterwards. Written without a
+      // quote character in the pattern, because this whole script lives inside a template literal.
+      const open = bg.indexOf("url(");
+      if (open === -1) continue;
+      const raw = bg.slice(open + 4, bg.indexOf(")", open)).replace(/^['"]|['"]$/g, "");
+      if (!raw || raw.startsWith("data:")) continue;
+      const r = node.getBoundingClientRect();
+      // Only backgrounds big enough to be the picture, not a texture or an icon.
+      if (r.width < 120 || r.height < 120) continue;
+      out.push({ src: new URL(raw, location.href).href, alt: "",
+        width: Math.round(r.width), height: Math.round(r.height), bytes: null });
+    }
+    const seen = new Set();
+    return out.filter((i) => (seen.has(i.src) ? false : (seen.add(i.src), true))).slice(0, 12);
+  };
+
   const shapeOf = (el) => {
-    const images = el.querySelectorAll("img");
+    const images = picturesIn(el);
     const links = el.querySelectorAll("a");
     const items = el.querySelectorAll("li");
     const inputs = el.querySelectorAll("input, textarea, select");
@@ -57,7 +85,9 @@ const READ_STRUCTURE = `(() => {
     if (images.length > 1) return { shape: "a set of pictures", slots: images.length };
     if (items.length >= 3) return { shape: "a list", slots: 0 };
     if (images.length === 1) return { shape: "a single picture", slots: 1 };
-    return { shape: "a block of words", slots: 0 };
+    // A band of words alone can still carry a picture, and a client who wants one should be offered
+    // a slot rather than having to notice that no slot exists.
+    return { shape: "a block of words", slots: clean(el.textContent).length > 120 ? 1 : 0 };
   };
 
   return bands.map((el, index) => {
@@ -89,13 +119,7 @@ const READ_STRUCTURE = `(() => {
       order: index + 1,
       text: clean(el.textContent).slice(0, 1200),
       headings: headings.slice(0, 6),
-      images: Array.from(el.querySelectorAll("img")).slice(0, 12).map((img) => ({
-        src: img.currentSrc || img.src,
-        alt: img.getAttribute("alt") || "",
-        width: img.naturalWidth || null,
-        height: img.naturalHeight || null,
-        bytes: null,
-      })),
+      images: picturesIn(el),
       hasMotion: Boolean(
         el.querySelector("[style*=animation], [class*=animate], [data-animate]") ||
         Array.from(el.querySelectorAll("*")).slice(0, 80).some((c) => {
@@ -174,7 +198,21 @@ export const readPageStructure = async (
   try {
     const page = await context.newPage();
     await page.goto(url, { waitUntil: "domcontentloaded", timeout: 45_000 });
-    await page.waitForTimeout(1200);
+    // Pictures below the fold load only when somebody scrolls to them, so the page is scrolled right
+    // through before it is read. Without this a page of photographs reports as having none.
+    await page.evaluate(
+      `new Promise((done) => {
+         let y = 0;
+         const step = () => {
+           y += window.innerHeight;
+           window.scrollTo(0, y);
+           if (y < document.body.scrollHeight && y < 30000) setTimeout(step, 120);
+           else { window.scrollTo(0, 0); setTimeout(done, 400); }
+         };
+         step();
+       })`,
+    );
+    await page.waitForTimeout(800);
     const title = await page.title();
     const sections = (await page.evaluate(READ_STRUCTURE)) as PageSection[];
     const nav = (await page.evaluate(READ_NAV)) as string[];
