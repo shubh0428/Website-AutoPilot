@@ -10,6 +10,7 @@ import type { JobContext } from "../../runtime/context";
 import { sharedChromiumForDesign } from "./browser";
 import { scoreOption, type CriticVerdict } from "./critic";
 import { accessibilityProblems, readableText } from "./guard";
+import { repairContrast } from "./repair";
 
 /** What makes each option different, in the client's own terms. */
 export const OPTION_REASON: Record<OptionLabel, string> = {
@@ -147,7 +148,9 @@ export const composeOptions = async (
   for (const label of OPTION_LABELS) {
     const spentBefore = ctx.meter.spent;
     const patterns = choosePatterns(context, label);
-    const { html, css } = await buildHtml(context, label, patterns);
+    const built = await buildHtml(context, label, patterns);
+    let html = built.html;
+    const css = built.css;
     const costUsd = Number((ctx.meter.spent - spentBefore).toFixed(4));
 
     const verdict = scoreOption(html, css, direction, context.brandKit);
@@ -157,6 +160,16 @@ export const composeOptions = async (
     }
 
     const browser = await sharedChromiumForDesign();
+
+    // Unreadable text is repaired once before it is judged. Three rewrites of the instruction did not
+    // stop the model inventing a colour behind text, so the page is corrected rather than asked again.
+    const repair = await repairContrast(
+      browser,
+      html,
+      Object.values(context.brandKit?.colourTokens ?? {}),
+    );
+    html = repair.html;
+
     const access = await accessibilityProblems(browser, html);
     if (access.serious + access.critical > 0) {
       rejected.push({
