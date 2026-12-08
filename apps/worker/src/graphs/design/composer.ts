@@ -112,7 +112,7 @@ export interface ComposeResult {
   pageType: PageTypeId;
   options: ComposedOption[];
   /** What was refused, with the page itself, so a rejection can be opened rather than guessed at. */
-  rejected: { label: OptionLabel; reasons: string[]; html: string | null }[];
+  rejected: { label: OptionLabel; reasons: string[]; html: string | null; directionId: string }[];
 }
 
 /**
@@ -143,7 +143,12 @@ export const composeOptions = async (
   if (!direction) throw new Error(`no design direction is available for ${input.pageType}`);
 
   const options: ComposedOption[] = [];
-  const rejected: { label: OptionLabel; reasons: string[]; html: string | null }[] = [];
+  const rejected: {
+    label: OptionLabel;
+    reasons: string[];
+    html: string | null;
+    directionId: string;
+  }[] = [];
 
   for (const label of OPTION_LABELS) {
     const spentBefore = ctx.meter.spent;
@@ -155,7 +160,7 @@ export const composeOptions = async (
 
     const verdict = scoreOption(html, css, direction, context.brandKit);
     if (!verdict.passed) {
-      rejected.push({ label, reasons: verdict.reasons, html });
+      rejected.push({ label, reasons: verdict.reasons, html, directionId: direction.id });
       continue;
     }
 
@@ -176,13 +181,14 @@ export const composeOptions = async (
         label,
         reasons: [`Accessibility problems that would lock people out: ${access.summaries.join(" | ")}`],
         html,
+        directionId: direction.id,
       });
       continue;
     }
 
     const readable = await readableText(browser, html);
     if (readable.textInCanvasOrImageOnly.length > 0) {
-      rejected.push({ label, reasons: readable.textInCanvasOrImageOnly, html });
+      rejected.push({ label, reasons: readable.textInCanvasOrImageOnly, html, directionId: direction.id });
       continue;
     }
 

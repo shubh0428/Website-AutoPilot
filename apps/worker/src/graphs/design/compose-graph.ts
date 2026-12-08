@@ -127,19 +127,21 @@ export const composeGraph = async (ctx: JobContext): Promise<Record<string, unkn
           "text/html; charset=utf-8",
         )
       : null;
-    await db.from("design_recommendations").insert({
+    const { error: rejectError } = await db.from("design_recommendations").insert({
       preview_path: rejectedPath,
       site_id: site.id,
       run_id: ctx.runId,
       page_type: pageType,
       page_url: url,
-      direction_id: "unknown",
+      direction_id: reject.directionId,
       option_label: reject.label,
       critic_scores: {},
       ai_tells_found: [],
       guardrails: { rejectedBecause: reject.reasons },
       status: "rejected_by_critic",
     });
+    // A refusal we failed to record is a refusal nobody can learn from, so this is never ignored.
+    if (rejectError) throw new Error(`could not record a refused design: ${rejectError.message}`);
   }
 
   if (stored.length > 0)
