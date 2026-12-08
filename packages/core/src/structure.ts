@@ -58,6 +58,8 @@ export type PageDesignStage =
   | "brief_in_progress"
   | "options_ready"
   | "picked_building"
+  /** Built and published somewhere a client can visit, but not in place of the page itself. */
+  | "preview_published"
   | "live";
 
 /** What the client said a section should say, built from their own words. */
@@ -95,6 +97,24 @@ export type MotionChoice =
   | "count_up"
   | "marquee";
 
+/**
+ * Whether a band is being redesigned or left exactly as it is.
+ *
+ * Marked for every band before the client answers anything, so they see the whole job in one list
+ * rather than discovering a thirteenth card. Structural bands default to being left alone.
+ */
+export type BandMark = "brief" | "leave";
+
+/**
+ * A band the client added themselves, which the crawler never saw because it is not on the site yet.
+ */
+export interface AddedBand {
+  key: string;
+  name: string;
+  /** Which of the Design Brain's section types it should be treated as, when the client said. */
+  sectionType: string | null;
+}
+
 /** One section's answers. Every field may be empty: a brief is useful before it is finished. */
 export interface SectionBrief {
   copy: SectionCopy | null;
@@ -104,6 +124,8 @@ export interface SectionBrief {
   skipped: boolean;
   /** Which fields we filled in for them, so the UI can mark ours apart from theirs. */
   prefilled: string[];
+  /** Whether this band is being redesigned at all. */
+  mark?: BandMark;
 }
 
 export interface PageBrief {
@@ -113,6 +135,35 @@ export interface PageBrief {
   answers: Record<string, SectionBrief>;
   currentSection: string | null;
   status: "in_progress" | "ready" | "building" | "built" | "abandoned";
+  /**
+   * The bands in the order the client wants them, by key. The crawl decides which bands exist; this
+   * decides the order they run in and may leave one out. Empty means the order the crawler found.
+   */
+  bandOrder: string[];
+  /** Bands the client asked for that are not on the site today. */
+  addedBands: AddedBand[];
+}
+
+/**
+ * How one band is going to be built: which band it is, how the Design Brain says to treat it, and
+ * what the client asked for. The three decisions are kept apart on purpose, because they come from
+ * three different places and one must never quietly overrule another.
+ */
+export interface BandPlan {
+  key: string;
+  /** What the client calls it, from the crawl or from them. */
+  name: string;
+  order: number;
+  /** The Design Brain section type this band was classified as, or null when nothing fitted. */
+  sectionType: string | null;
+  /** Why it was classified that way, so a wrong guess can be seen rather than puzzled over. */
+  classifiedBy: "heading" | "shape" | "model" | "client" | "none";
+  /** What is in the band today, absent for a band the client added. */
+  current: PageSection | null;
+  /** What the client asked for, absent when they left the band alone. */
+  brief: SectionBrief | null;
+  /** True when the band is being kept exactly as it is. */
+  keepAsIs: boolean;
 }
 
 /** What the motion tiles tell a person about the cost of their choice. */

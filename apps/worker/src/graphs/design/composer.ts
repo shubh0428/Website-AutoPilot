@@ -5,6 +5,7 @@
 // description. Nothing is shown until the Critic and the Guard have both passed it.
 
 import { getDesignContext, type DesignContextResult } from "@autopilot/design-brain";
+import type { BandPlan } from "@autopilot/core";
 import type { PageTypeId } from "@autopilot/design-brain";
 import type { JobContext } from "../../runtime/context";
 import { sharedChromiumForDesign } from "./browser";
@@ -45,6 +46,8 @@ export interface ComposedOption {
 
 export interface ComposeInput {
   pageType: PageTypeId;
+  /** The client's own running order of bands, when they briefed this page. */
+  bands?: BandPlan[] | null;
   pageUrl?: string;
   industryId?: string;
   /** The style the client chose, which overrides the industry's own first choice. */
@@ -58,9 +61,14 @@ export interface ComposeInput {
 export const choosePatterns = (
   context: DesignContextResult,
   option: OptionLabel,
+  /** When the client set a running order, the patterns follow their bands, not the blueprint. */
+  bands?: BandPlan[] | null,
 ): { sectionType: string; patternId: string }[] => {
   const blueprint = context.blueprint;
   if (!blueprint) return [];
+  const wanted = bands?.length
+    ? new Set(bands.map((b) => b.sectionType).filter((t): t is string => Boolean(t)))
+    : null;
   const target = Math.max(
     0,
     Math.min(10, (context.directions[0]?.direction.dials.motion ?? 5) + MOTION_BY_OPTION[option]),
@@ -68,6 +76,7 @@ export const choosePatterns = (
   const byId = new Map(context.patterns.map((p) => [p.id, p]));
 
   return blueprint.sections.flatMap((section) => {
+    if (wanted && !wanted.has(section.sectionType)) return [];
     const usable = section.patternOptions.map((id) => byId.get(id)).filter((p) => p !== undefined);
     if (usable.length === 0) return [];
     // Closest to the movement this option wants, then the lightest, so a tie never costs speed.
@@ -129,6 +138,7 @@ export const composeOptions = async (
     context: DesignContextResult,
     option: OptionLabel,
     patterns: { sectionType: string; patternId: string }[],
+    bands: BandPlan[] | null,
   ) => Promise<{ html: string; css: string }>,
 ): Promise<ComposeResult> => {
   const { db, site } = ctx;
@@ -155,8 +165,8 @@ export const composeOptions = async (
 
   for (const label of OPTION_LABELS) {
     const spentBefore = ctx.meter.spent;
-    const patterns = choosePatterns(context, label);
-    const built = await buildHtml(context, label, patterns);
+    const patterns = choosePatterns(context, label, input.bands ?? null);
+    const built = await buildHtml(context, label, patterns, input.bands ?? null);
     let html = built.html;
     const css = built.css;
     const costUsd = Number((ctx.meter.spent - spentBefore).toFixed(4));

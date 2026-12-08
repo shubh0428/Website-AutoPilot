@@ -1,11 +1,13 @@
 // The job that produces what a client actually looks at: three real options for one page, rendered,
 // screenshotted and stored, with the ones that failed recorded so we know why they were not shown.
 
+import type { AddedBand, PageStructure, SectionBrief } from "@autopilot/core";
 import type { PageTypeId } from "@autopilot/design-brain";
 import type { JobContext } from "../../runtime/context";
 import { sharedChromiumForDesign } from "./browser";
 import { buildOptionHtml, wrapPage, type PageFacts } from "./build-html";
 import { composeOptions } from "./composer";
+import { planBands, type SectionTypeRow } from "./plan";
 
 const READ_FACTS = `(() => {
   const text = (el) => (el.textContent ?? "").trim();
@@ -66,17 +68,61 @@ export const composeGraph = async (ctx: JobContext): Promise<Record<string, unkn
   // question, which is the one they answer before any other, would change nothing.
   const { data: brief } = await db
     .from("design_briefs")
-    .select("direction_id")
+    .select("direction_id, answers, band_order, added_bands")
     .eq("site_id", site.id)
     .eq("path", path)
     .maybeSingle();
   const directionId = input.directionId ?? (brief?.direction_id as string | undefined);
 
+  // The three decisions come together here: the crawl for which bands exist, the Design Brain for how
+  // each is treated, the brief for what each says.
+  const { data: structure } = await db
+    .from("site_structure")
+    .select("url, path, title, page_type, nav_order, sections, crawled_at")
+    .eq("site_id", site.id)
+    .eq("path", path)
+    .maybeSingle();
+  const { data: typeRows } = await db.from("design_section_types").select("id, name, purpose");
+
+  const bands =
+    structure && brief
+      ? planBands({
+          page: {
+            url: String(structure.url),
+            path: String(structure.path),
+            title: (structure.title as string | null) ?? null,
+            pageType: (structure.page_type as string | null) ?? null,
+            navOrder: Number(structure.nav_order ?? 999),
+            sections: (structure.sections as PageStructure["sections"]) ?? [],
+            crawledAt: String(structure.crawled_at),
+          },
+          types: (typeRows ?? []) as SectionTypeRow[],
+          bandOrder: (brief.band_order as string[]) ?? [],
+          addedBands: (brief.added_bands as AddedBand[]) ?? [],
+          answers: (brief.answers as Record<string, SectionBrief>) ?? {},
+        })
+      : null;
+
+  if (bands)
+    await emitter?.status(
+      "Composer",
+      "working",
+      `Building ${bands.length} parts of your ${pageType} page, in the order you set.`,
+    );
+
   const result = await composeOptions(
     ctx,
-    { pageType, pageUrl: url, industryId: input.industryId, directionId },
-    async (context, option, patterns) => {
-      const built = await buildOptionHtml(ctx, context, option, patterns, facts, input.model ?? "mid");
+    { pageType, pageUrl: url, industryId: input.industryId, directionId, bands },
+    async (context, option, patterns, planned) => {
+      const built = await buildOptionHtml(
+        ctx,
+        context,
+        option,
+        patterns,
+        facts,
+        planned,
+        input.model ?? "mid",
+      );
       return { html: wrapPage(built, facts.pageTitle), css: built.css };
     },
   );
@@ -165,6 +211,15 @@ export const composeGraph = async (ctx: JobContext): Promise<Record<string, unkn
 
   return {
     pageType,
+    // The mapping that was used, so a wrong classification can be seen rather than puzzled over.
+    bands: bands?.map((b) => ({
+      order: b.order,
+      name: b.name,
+      treatedAs: b.sectionType,
+      decidedBy: b.classifiedBy,
+      briefed: Boolean(b.brief && !b.keepAsIs),
+      keptAsIs: b.keepAsIs,
+    })),
     model: ctx.llm[input.model ?? "mid"].model,
     costUsd: Number(ctx.meter.spent.toFixed(4)),
     shown: stored,

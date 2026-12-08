@@ -5,8 +5,10 @@
 // given as a contract. Whatever comes back is then checked by the Critic and the Guard, so a model that
 // ignores the contract simply fails rather than reaching a client.
 
+import type { BandPlan } from "@autopilot/core";
 import type { DesignContextResult } from "@autopilot/design-brain";
 import type { JobContext } from "../../runtime/context";
+import { briefInstruction } from "./plan";
 import { untrusted } from "../../runtime/llm";
 import type { OptionLabel } from "./composer";
 
@@ -198,14 +200,25 @@ export const sectionAsk = (
   section: { order: number; sectionType: string; copyGoal: string; requiredContent: string; seoNotes: string },
   pattern: { name: string; description: string; mobileBehaviour: string } | undefined,
   earlierSections: string[],
+  /** What the client asked for, when they briefed this band. Their words win over our defaults. */
+  clientBrief?: { name: string; instruction: string; currentText: string | null },
 ): string =>
-  `Write section number ${section.order} of the page: ${section.sectionType}.
+  `Write section number ${section.order} of the page: ${clientBrief?.name ?? section.sectionType}.
 Goal: ${section.copyGoal}
 It needs: ${section.requiredContent}
 Must stay readable by a search engine: ${section.seoNotes}
 Pattern to follow: ${pattern ? `${pattern.name}. ${pattern.description} On a phone: ${pattern.mobileBehaviour}` : "a plain, sensible treatment"}
 ${section.order === 1 ? "This section carries the only h1 on the page, as real text." : "Use h2 or h3 here. Never a second h1."}
 ${earlierSections.length ? `Already written above this one: ${earlierSections.join(", ")}. Do not repeat them.` : "This is the first section on the page."}
+${
+  clientBrief
+    ? `\nWHAT THE CLIENT ASKED FOR, FOR THIS PART
+Their words decide what this part says. Everything above is how to treat it, not what to say. Where
+the two disagree, the client wins.
+${clientBrief.instruction}
+${clientBrief.currentText ? `\nWhat this part says on their site today:\n${clientBrief.currentText.slice(0, 600)}` : ""}`
+    : ""
+}
 
 Reply with exactly this, and nothing else, no commentary, no code fences:
 
@@ -284,6 +297,11 @@ export const buildOptionHtml = async (
   patterns: { sectionType: string; patternId: string }[],
   facts: PageFacts,
   /**
+   * The client's own running order, when they briefed this page. The bands they listed decide what
+   * gets built and in what order; the blueprint only decides how each band is treated.
+   */
+  bands: BandPlan[] | null,
+  /**
    * Which model drafts the sections. The mid model is the default: a single section is well scoped
    * work, and the Critic, the guardrails and the vendored skills already catch weak output, so the
    * strong model is spent on judgement rather than on every draft. That also keeps the regenerate loop
@@ -291,8 +309,32 @@ export const buildOptionHtml = async (
    */
   model: "mid" | "strong" = "mid",
 ): Promise<BuiltPage> => {
-  const sections = context.blueprint?.sections ?? [];
-  if (sections.length === 0) throw new Error("no blueprint, so there is no page to build");
+  const blueprint = context.blueprint?.sections ?? [];
+
+  // Three decisions, kept apart. The bands decide what exists and in what order. The blueprint
+  // decides how a band is treated, found by the section type the band was classified as. The brief
+  // decides what it says. A band that classified to nothing still gets built, with a plain treatment.
+  const sections =
+    bands && bands.length > 0
+      ? bands.map((band, index) => {
+          const treatment =
+            (band.sectionType ? blueprint.find((s) => s.sectionType === band.sectionType) : undefined) ??
+            blueprint[Math.min(index, Math.max(0, blueprint.length - 1))];
+          return {
+            order: index + 1,
+            sectionType: band.sectionType ?? "a part of the page",
+            copyGoal: treatment?.copyGoal ?? "Say what this part of the page is for, plainly.",
+            requiredContent: treatment?.requiredContent ?? "Only what the client has supplied.",
+            seoNotes:
+              treatment?.seoNotes ??
+              "Real text in the HTML, with a heading that fits the order of the page.",
+            patternOptions: treatment?.patternOptions ?? [],
+            band,
+          };
+        })
+      : blueprint.map((s) => ({ ...s, band: null as BandPlan | null }));
+
+  if (sections.length === 0) throw new Error("nothing to build: no bands and no blueprint");
 
   const brief = staticBrief(context, option, facts);
   const htmlParts: string[] = [];
@@ -307,7 +349,11 @@ export const buildOptionHtml = async (
         `stopped after ${written.length} of ${sections.length} sections: today's design budget is used up`,
       );
 
-    const patternId = patterns.find((p) => p.sectionType === section.sectionType)?.patternId ?? "";
+    const patternId =
+      patterns.find((p) => p.sectionType === section.sectionType)?.patternId ??
+      section.patternOptions[0] ??
+      "";
+    const band = section.band;
     const res = await ctx.llm[model].complete(
       {
         system: brief,
@@ -315,6 +361,13 @@ export const buildOptionHtml = async (
           section,
           context.patterns.find((p) => p.id === patternId),
           written,
+          band
+            ? {
+                name: band.name,
+                instruction: briefInstruction(band),
+                currentText: band.current?.text ?? null,
+              }
+            : undefined,
         ),
         maxTokens: 5000,
         // The brief is identical for every section, so it is paid for once and read back cheaply.
@@ -325,7 +378,7 @@ export const buildOptionHtml = async (
     const built = parseBuilt(res.text);
     htmlParts.push(built.html);
     cssParts.push(built.css);
-    written.push(section.sectionType);
+    written.push(band?.name ?? section.sectionType);
   }
 
   return { html: htmlParts.join("\n"), css: cssParts.join("\n") };
