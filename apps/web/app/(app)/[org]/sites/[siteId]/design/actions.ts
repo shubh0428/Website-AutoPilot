@@ -1,5 +1,8 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { canAdmin, requireSite } from "@/lib/auth";
+import { supabaseAdmin } from "@/lib/supabase/admin";
 import { supabaseServer } from "@/lib/supabase/server";
 import { NOT_QUITE_IDS, isOptionLabel, mixTag, type OptionLabel } from "@/components/design/types";
 
@@ -190,6 +193,74 @@ export async function startDesignBrief(
   });
   if (error)
     return { ok: false, error: plainError(error.message, "Your brief could not be sent. Try again.") };
+  revalidatePath(PAGE, "page");
+  return { ok: true };
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// The site owner's image generation key
+// ---------------------------------------------------------------------------------------------------------
+
+/** Loose enough for any provider key, tight enough to reject a space bar and a pasted sentence. */
+const imageKeySchema = z
+  .string()
+  .trim()
+  .min(20, "That does not look like a key. Paste the whole key from Google AI Studio.")
+  .max(500, "That is longer than a key. Paste only the key itself.")
+  .refine((s) => !/\s/.test(s), "A key has no spaces in it. Paste only the key itself.");
+
+/**
+ * Saves the owner's image generation key in Supabase Vault, the same place every other client key
+ * is kept. The connection row holds the vault id and the last four characters only, so the key is
+ * never read back by a browser, never returned here and never logged.
+ */
+export async function saveImageKey(org: string, siteId: string, key: string): Promise<DesignResult> {
+  const ctx = await requireSite(org, siteId);
+  if (!canAdmin(ctx.role)) return { ok: false, error: ADMINS_ONLY };
+
+  const parsed = imageKeySchema.safeParse(key);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Check the key." };
+  const secret = parsed.data;
+
+  const admin = supabaseAdmin();
+  const { data: vaultId, error: vaultError } = await admin.rpc("store_secret", {
+    _name: `site_${siteId}_image_gen`,
+    _secret: secret,
+    _description: `Image generation key for site ${siteId}`,
+  });
+  if (vaultError || typeof vaultId !== "string")
+    return { ok: false, error: "The key could not be stored in the vault. Try again." };
+
+  const sb = await supabaseServer();
+  const { data, error } = await sb
+    .from("connections")
+    .upsert(
+      {
+        site_id: siteId,
+        type: "image_gen",
+        status: "connected",
+        vault_secret_id: vaultId,
+        meta: { provider: "gemini", last4: secret.slice(-4) },
+        last_checked_at: new Date().toISOString(),
+      },
+      { onConflict: "site_id,type" },
+    )
+    .select("id");
+  if (error) return { ok: false, error: plainError(error.message, "The key could not be saved. Try again.") };
+  if (!data?.length) return { ok: false, error: `The key could not be saved. ${ADMINS_ONLY}` };
+  revalidatePath(PAGE, "page");
+  return { ok: true };
+}
+
+/** Removes the saved key, so no more pictures are generated until a new one is pasted in. */
+export async function clearImageKey(org: string, siteId: string): Promise<DesignResult> {
+  const ctx = await requireSite(org, siteId);
+  if (!canAdmin(ctx.role)) return { ok: false, error: ADMINS_ONLY };
+
+  const sb = await supabaseServer();
+  const { error } = await sb.from("connections").delete().eq("site_id", siteId).eq("type", "image_gen");
+  if (error)
+    return { ok: false, error: plainError(error.message, "The key could not be removed. Try again.") };
   revalidatePath(PAGE, "page");
   return { ok: true };
 }

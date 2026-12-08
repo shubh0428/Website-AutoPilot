@@ -5,7 +5,8 @@ import { canAdmin, canApprove, requireSite } from "@/lib/auth";
 import { supabaseServer } from "@/lib/supabase/server";
 import { BrandKit } from "@/components/design/brand-kit";
 import { DesignBrief } from "@/components/design/brief";
-import { designIsOn, loadDesignTab } from "@/components/design/load";
+import { designIsOn, loadDesignTab, loadImageKey } from "@/components/design/load";
+import { ImageKey } from "@/components/design/image-key";
 import { PageDesign } from "@/components/design/page-design";
 
 export const metadata: Metadata = { title: "Design" };
@@ -29,7 +30,10 @@ export default async function DesignPage({ params }: { params: Promise<{ org: st
   }
 
   const sb = await supabaseServer();
-  const { kit, logoUrls, pages } = await loadDesignTab(sb, siteId);
+  const [{ kit, logoUrls, pages }, imageKey] = await Promise.all([
+    loadDesignTab(sb, siteId),
+    loadImageKey(sb, siteId),
+  ]);
   const basePath = `/${org}/sites/${siteId}`;
 
   return (
@@ -55,6 +59,8 @@ export default async function DesignPage({ params }: { params: Promise<{ org: st
       <DesignBrief siteId={siteId} canStart={canApprove(ctx.role)} />
 
       <BrandKit siteId={siteId} kit={kit} logoUrls={logoUrls} canEdit={canAdmin(ctx.role)} />
+
+      <ImageKey org={org} siteId={siteId} state={imageKey} canEdit={canAdmin(ctx.role)} />
 
       {pages.length ? (
         <div className="flex flex-col gap-10">

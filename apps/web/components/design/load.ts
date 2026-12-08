@@ -88,6 +88,34 @@ export interface DesignTabData {
   pages: PageDesignView[];
 }
 
+/** What the Design tab knows about the image generation key: whether it is saved, never the key. */
+export interface ImageKeyState {
+  saved: boolean;
+  last4: string | null;
+  savedAt: string | null;
+}
+
+/**
+ * The image generation key is stored in Supabase Vault and only its id sits on the connection row,
+ * so nothing here can return the key. The last four characters are kept so the owner can tell which
+ * key is saved.
+ */
+export async function loadImageKey(sb: SupabaseClient, siteId: string): Promise<ImageKeyState> {
+  const { data } = await sb
+    .from("connections")
+    .select("status, meta, last_checked_at")
+    .eq("site_id", siteId)
+    .eq("type", "image_gen")
+    .maybeSingle();
+  if (!data || data.status !== "connected") return { saved: false, last4: null, savedAt: null };
+  const meta = (data.meta ?? {}) as Record<string, unknown>;
+  return {
+    saved: true,
+    last4: typeof meta.last4 === "string" ? meta.last4 : null,
+    savedAt: typeof data.last_checked_at === "string" ? data.last_checked_at : null,
+  };
+}
+
 /**
  * Everything the Design tab shows, for one site. Every query filters by site_id and runs through row
  * level security as the signed in member, so a client only ever sees their own designs.
