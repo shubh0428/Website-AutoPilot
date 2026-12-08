@@ -169,10 +169,15 @@ export const accessibilityProblems = async (
   browser: Browser,
   html: string,
 ): Promise<{ serious: number; critical: number; summaries: string[] }> => {
-  const context = await browser.newContext(MOBILE_PROFILE);
+  // Measured with reduced motion on, which the page's own stylesheet turns into instant animations,
+  // so every element sits at the state a reader ends up seeing. Without this, anything part way
+  // through an entrance animation is read at zero opacity and reported as unreadable text, which is
+  // a fault in the measurement rather than in the design.
+  const context = await browser.newContext({ ...MOBILE_PROFILE, reducedMotion: "reduce" });
   try {
     const page = await context.newPage();
     await page.setContent(html, { waitUntil: "load" });
+    await page.waitForTimeout(600);
     const axe = await new AxeBuilder({ page })
       .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
       .analyze();
