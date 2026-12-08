@@ -92,12 +92,13 @@ const NO_NAV_ORDER = 999;
 /**
  * Where a page has got to, in one place.
  *
- * Read from the top down: live beats building, building beats options, options beat a half finished
- * brief, and a page nobody has touched is not started.
+ * Read from the top down: live beats a published preview, a published preview beats building,
+ * building beats options, options beat a half finished brief, and a page nobody has touched is not
+ * started.
  *
  * A page only counts as live when a published change actually put a design at that page's own
- * address. A design published beside the page, as its own address for the client to look at, leaves
- * the page they have today untouched, so the pill keeps saying the work is still in progress.
+ * address. A design published beside the page, at an address of its own for the client to look at,
+ * leaves the page they have today untouched, so the pill says the preview is up and nothing else.
  */
 export function pageStage(input: PageStageInput): PageStage {
   const sectionCount = Math.max(0, input.sectionCount);
@@ -112,6 +113,13 @@ export function pageStage(input: PageStageInput): PageStage {
   );
   const built = input.recommendations.filter((r) => r.status === "built");
   if (built.some((r) => replacedThisPage.has(r.id))) return { ...base, stage: "live" };
+
+  // Published, but at an address of its own rather than over the page. The client can go and look
+  // at it; the page they have today is untouched, and that is a different thing from still building.
+  const publishedSomewhere = new Set(
+    input.livePublications.filter((pub) => pub.paths.length > 0).map((pub) => pub.recommendationId),
+  );
+  if (built.some((r) => publishedSomewhere.has(r.id))) return { ...base, stage: "preview_published" };
 
   if (built.length || input.recommendations.some((r) => r.status === "picked")) {
     return { ...base, stage: "picked_building" };
@@ -166,6 +174,8 @@ export function stageText(stage: PageStage): string {
       return "Options ready";
     case "picked_building":
       return "Picked and building";
+    case "preview_published":
+      return "Preview published, not live yet";
     case "live":
       return "Live";
   }

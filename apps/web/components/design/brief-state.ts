@@ -8,6 +8,8 @@
 
 import {
   MOTION_OPTIONS,
+  type AddedBand,
+  type BandMark,
   type MotionChoice,
   type MotionMeta,
   type PageBrief,
@@ -61,6 +63,11 @@ export interface SectionPrefill {
   /** Field names, matching FIELD below, so the card can mark ours apart from theirs. */
   fields: string[];
   origin: Record<string, PrefillOrigin>;
+  /**
+   * What an empty field asks instead. A field we had nothing good for is left empty on purpose, and
+   * the question in it is built from the band's own name, so the client knows what to write.
+   */
+  placeholders?: Record<string, string>;
 }
 
 /** Whether the picture features can run, and where the key is typed in if they cannot. */
@@ -89,6 +96,8 @@ export interface BriefFlowData {
   canStructure: boolean;
   /** False when the Design Brain has no profile for this industry and page type, so nothing is prefilled. */
   prefillFound: boolean;
+  /** The Design Brain's own kinds of band, so a band the client adds can be one of them. */
+  sectionTypes: { id: string; name: string }[];
 }
 
 /** What every server action in this flow answers with. A failure is always a sentence to show. */
@@ -393,4 +402,173 @@ export function resumeIndex(sections: PageSection[], brief: PageBrief): number {
   if (saved >= 0) return saved;
   const next = sections.findIndex((s) => !sectionIsAnswered(answerFor(brief.answers, s.key)));
   return next >= 0 ? next : Math.max(0, sections.length - 1);
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Which bands are worth briefing, and in what order
+// ---------------------------------------------------------------------------------------------------------
+
+/**
+ * The numbers behind the structural rule. Every one of them is measured off the crawled band, so a
+ * menu on a florist's site and a menu on a law firm's site are read the same way, and neither is
+ * recognised by its name.
+ */
+export const STRUCTURAL = {
+  /** A picture this big along its longest side is part of the story, not a logo or an icon. */
+  CONTENT_PICTURE_PX: 400,
+  /** Fewer words than this and the band is not telling a visitor anything. */
+  QUIET_WORDS: 24,
+  /** More words than this and it reads as prose, whatever its capital letters suggest. */
+  LABEL_RUN_WORDS: 60,
+  /** Half the words starting with a capital reads as a row of labels rather than a sentence. */
+  LABEL_CAPITAL_SHARE: 0.5,
+} as const;
+
+/** What one band looks like once it is measured rather than read. */
+export interface BandShape {
+  words: number;
+  /** How many of the words start with a capital letter, between 0 and 1. */
+  capitalShare: number;
+  fullStops: number;
+  /** The longest side of the biggest picture in the band today, in pixels. */
+  biggestPicturePx: number;
+}
+
+export function bandShape(section: PageSection): BandShape {
+  const words = section.text.trim().split(/\s+/).filter(Boolean);
+  const lettered = words.filter((w) => /[A-Za-z]/.test(w));
+  const capitals = lettered.filter((w) => /^[A-Z]/.test(w.replace(/^[^A-Za-z]+/, "")));
+  const biggest = section.images.reduce(
+    (most, image) => Math.max(most, image.width ?? 0, image.height ?? 0),
+    0,
+  );
+  return {
+    words: words.length,
+    capitalShare: lettered.length ? capitals.length / lettered.length : 0,
+    fullStops: (section.text.match(/[.!?]/g) ?? []).length,
+    biggestPicturePx: biggest,
+  };
+}
+
+/**
+ * True when this band is the furniture around the page rather than a piece of the page itself.
+ *
+ * Nothing here looks at what a band is called. The rule is:
+ *
+ * 1. A band that expects two or more pictures, or that already carries a picture big enough to be
+ *    part of the story, is never furniture.
+ * 2. A band with nowhere to put a picture, fewer than a couple of dozen words and at most one full
+ *    stop is furniture: it has nothing to say and no room to show anything.
+ * 3. A band sitting first or last on the page whose words read as a row of labels, which is to say
+ *    at least half of them start with a capital, with few full stops and not many words, is
+ *    furniture as well.
+ *
+ * Words written in a script with no capital letters only ever meet rule two, which is the safe way
+ * round: the band is offered for briefing rather than quietly left alone.
+ */
+export function isStructuralBand(section: PageSection, sections: PageSection[]): boolean {
+  if (section.imageSlots >= 2) return false;
+  const shape = bandShape(section);
+  if (shape.biggestPicturePx >= STRUCTURAL.CONTENT_PICTURE_PX) return false;
+
+  if (section.imageSlots === 0 && shape.words <= STRUCTURAL.QUIET_WORDS && shape.fullStops <= 1)
+    return true;
+
+  const orders = sections.map((s) => s.order);
+  const atAnEdge = section.order === Math.min(...orders) || section.order === Math.max(...orders);
+  const readsAsLabels =
+    shape.words >= 3 &&
+    shape.words <= STRUCTURAL.LABEL_RUN_WORDS &&
+    shape.capitalShare >= STRUCTURAL.LABEL_CAPITAL_SHARE &&
+    shape.fullStops <= 2;
+  return atAnEdge && readsAsLabels;
+}
+
+/** What we mark a band before the client has said anything about it. */
+export const defaultMark = (section: PageSection, sections: PageSection[]): BandMark =>
+  isStructuralBand(section, sections) ? "leave" : "brief";
+
+/** The client's mark where they made one, ours where they have not. */
+export const markOf = (
+  answers: Record<string, SectionBrief>,
+  section: PageSection,
+  sections: PageSection[],
+): BandMark => answers[section.key]?.mark ?? defaultMark(section, sections);
+
+/** A band the client asked for, shaped like a crawled one so the rest of the flow treats it alike. */
+export function addedSection(band: AddedBand, order: number): PageSection {
+  return {
+    key: band.key,
+    name: band.name,
+    namedFrom: "label",
+    selector: "",
+    order,
+    text: "",
+    headings: [],
+    images: [],
+    hasMotion: false,
+    /** One slot, so a band that is not built yet can still be given a picture. */
+    imageSlots: 1,
+  };
+}
+
+/** One row of the list the client sees before any question is asked. */
+export interface BandRow {
+  key: string;
+  section: PageSection;
+  /** True when the client asked for this band and the crawler never saw it. */
+  added: boolean;
+  mark: BandMark;
+}
+
+/**
+ * The bands in the order they will be worked through: the client's order where they set one, the
+ * order the crawler found otherwise. A key the client took out of the order is left out here too.
+ */
+export function bandRows(
+  sections: PageSection[],
+  plan: { bandOrder: string[]; addedBands: AddedBand[] },
+  answers: Record<string, SectionBrief>,
+): BandRow[] {
+  const crawled = new Map(sections.map((s) => [s.key, s]));
+  const added = new Map(plan.addedBands.map((b) => [b.key, b]));
+  const keys = plan.bandOrder.length
+    ? plan.bandOrder.filter((key) => crawled.has(key) || added.has(key))
+    : [...sections.map((s) => s.key), ...plan.addedBands.map((b) => b.key)];
+
+  return keys.map((key, index) => {
+    const found = crawled.get(key);
+    if (found) return { key, section: found, added: false, mark: markOf(answers, found, sections) };
+    const band = added.get(key)!;
+    const section = addedSection(band, index + 1);
+    return { key, section, added: true, mark: answers[key]?.mark ?? "brief" };
+  });
+}
+
+/** The bands that are actually being briefed, which is what the walk covers. */
+export const walkOf = (rows: BandRow[]): PageSection[] =>
+  rows.filter((row) => row.mark === "brief").map((row) => row.section);
+
+/** The order as it stands, ready to be saved after a move, a removal or an addition. */
+export const keysOf = (rows: BandRow[]): string[] => rows.map((row) => row.key);
+
+/** Moves one band up or down the list. Out of range moves leave the order exactly as it was. */
+export function moveKey(keys: string[], key: string, by: number): string[] {
+  const at = keys.indexOf(key);
+  const to = at + by;
+  if (at < 0 || to < 0 || to >= keys.length) return keys;
+  const next = [...keys];
+  next.splice(at, 1);
+  next.splice(to, 0, key);
+  return next;
+}
+
+/** A key for a band the client just asked for, never one the crawler or an earlier band already uses. */
+export function nextAddedKey(taken: string[]): string {
+  const used = new Set(taken);
+  for (let n = 1; n <= used.size + 1; n += 1) {
+    const key = `added-${n}`;
+    if (!used.has(key)) return key;
+  }
+  return `added-${used.size + 1}`;
 }

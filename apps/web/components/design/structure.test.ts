@@ -85,9 +85,10 @@ describe("The pill on a page tab", () => {
     expect(stage.stage).toBe("picked_building");
   });
 
-  it("does not call a page live when the design was published beside it", () => {
+  it("says the preview is published when the design went up beside the page", () => {
     // The published change put a page at an address of its own. The page the client has today is
-    // untouched, so this page is not live however long that published page has been up.
+    // untouched, so this page is not live however long that published page has been up, and the
+    // pill says what did happen rather than leaving it on building.
     const stage = pageStage(
       input({
         path: "/",
@@ -97,16 +98,26 @@ describe("The pill on a page tab", () => {
         ]),
       }),
     );
-    expect(stage.stage).toBe("picked_building");
-    expect(stageText(stage)).toBe("Picked and building");
+    expect(stage.stage).toBe("preview_published");
+    expect(stageText(stage)).toBe("Preview published, not live yet");
   });
 
-  it("does not call a page live on the strength of another page's published design", () => {
+  it("does not call a page live on the strength of a design published at another address", () => {
     const stage = pageStage(
       input({
         path: "/contact",
         recommendations: [rec("r1", "built")],
         livePublications: [{ recommendationId: "r1", paths: ["/"] }],
+      }),
+    );
+    expect(stage.stage).toBe("preview_published");
+  });
+
+  it("stays on picked and building when a published change put no page anywhere", () => {
+    const stage = pageStage(
+      input({
+        recommendations: [rec("r1", "built")],
+        livePublications: [{ recommendationId: "r1", paths: [] }],
       }),
     );
     expect(stage.stage).toBe("picked_building");

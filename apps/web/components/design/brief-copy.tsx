@@ -27,6 +27,9 @@ const INPUT =
 /** A minute of speech is plenty for one band, and it keeps the recording small enough to send. */
 const MAX_RECORDING_MS = 60_000;
 
+/** Long enough to be a pause in the typing rather than a gap between two words. */
+const PAUSE_MS = 1500;
+
 interface SpeechAlternative {
   transcript: string;
 }
@@ -88,6 +91,7 @@ export function BriefCopy({
   copy,
   prefilled,
   origin,
+  placeholders,
   canStructure,
   canEdit,
   imageKey,
@@ -98,6 +102,8 @@ export function BriefCopy({
   copy: SectionCopy | null;
   prefilled: string[];
   origin: Record<string, PrefillOrigin>;
+  /** The question an empty field asks, worked out from the band's own name. */
+  placeholders?: Record<string, string>;
   canStructure: boolean;
   canEdit: boolean;
   imageKey: ImageKeyAccess;
@@ -117,6 +123,9 @@ export function BriefCopy({
   const marked = (field: BriefField): PrefillOrigin | undefined =>
     prefilled.includes(field) ? (origin[field] ?? "profile") : undefined;
 
+  /** An empty field asks the client what to write; a filled one just shows an example. */
+  const asks = (field: BriefField, example: string): string => placeholders?.[field] ?? example;
+
   useEffect(
     () => () => {
       clearTimeout(stopAt.current ?? undefined);
@@ -128,9 +137,16 @@ export function BriefCopy({
 
   const edit = (patch: Partial<SectionCopy>, field: BriefField) => onChange({ ...current, ...patch }, field);
 
+  /** The words we have already sent, so a pause and a leaving of the box never send the same text twice. */
+  const sorted = useRef(copy?.raw ?? "");
+  const [done, setDone] = useState(false);
+
   const structure = useCallback(
     async (words: string) => {
-      if (!words.trim()) return;
+      const said = words.trim();
+      if (!said) return;
+      sorted.current = said;
+      setDone(false);
       setWorking("structuring");
       const res = await structureSectionCopy(siteId, sectionName, words);
       setWorking("");
@@ -139,10 +155,33 @@ export function BriefCopy({
         return;
       }
       setNote(res.data.note);
+      setDone(true);
       onChange(res.data.copy);
     },
     [onChange, sectionName, siteId, toast],
   );
+
+  // Sorting the words out is the flow's job, not a button the client has to find. The latest copy of
+  // the function is kept in a ref so that a redraw does not restart the pause the client is in.
+  const latest = useRef(structure);
+  useEffect(() => {
+    latest.current = structure;
+  });
+
+  /** A pause in the typing is a finished thought. One send per piece of text, never one per letter. */
+  useEffect(() => {
+    const said = spoken.trim();
+    if (!canEdit || recording || working !== "" || !said || said === sorted.current) return;
+    const pause = setTimeout(() => void latest.current(said), PAUSE_MS);
+    return () => clearTimeout(pause);
+  }, [canEdit, recording, spoken, working]);
+
+  /** Leaving the box is a finished thought as well, and it does not wait the pause out. */
+  const structureNow = () => {
+    const said = spoken.trim();
+    if (!canEdit || recording || working !== "" || !said || said === sorted.current) return;
+    void structure(said);
+  };
 
   async function startRecording() {
     let stream: MediaStream;
@@ -221,15 +260,19 @@ export function BriefCopy({
       <div className="flex flex-col gap-1">
         <h4 className="text-[14px] font-semibold">What this part should say</h4>
         <p className="text-[13px] text-muted">
-          Talk or type, whichever is quicker. Either way we sort it into the fields below and you can change
-          every one of them.
+          Talk or type, whichever is quicker. Either way we sort it into the fields below as soon as you
+          stop, and you can change every one of them.
         </p>
       </div>
 
       <div className="flex flex-col gap-2">
         <textarea
           value={recording && interim ? `${spoken} ${interim}`.trim() : spoken}
-          onChange={(e) => setSpoken(e.target.value)}
+          onChange={(e) => {
+            setDone(false);
+            setSpoken(e.target.value);
+          }}
+          onBlur={structureNow}
           disabled={!canEdit || recording}
           rows={4}
           placeholder="For example: this part is the first thing people see, so say what we do and where, and ask them to book a visit."
@@ -281,6 +324,15 @@ export function BriefCopy({
           {working === "transcribing" ? (
             <span className="text-[12px] text-muted">Writing down what you said.</span>
           ) : null}
+          {working === "structuring" ? (
+            <span className="text-[12px] text-muted" aria-live="polite">
+              Sorting your words into the fields below.
+            </span>
+          ) : done ? (
+            <span className="text-[12px] text-muted" aria-live="polite">
+              Sorted into the fields below.
+            </span>
+          ) : null}
           {canStructure ? null : (
             <span className="text-[12px] text-muted">
               The writing model is not switched on here, so your words are kept exactly as you give them.
@@ -322,7 +374,7 @@ export function BriefCopy({
             onChange={(e) => edit({ headline: e.target.value }, FIELD.headline)}
             disabled={!canEdit}
             className={INPUT}
-            placeholder="The one line somebody reads first"
+            placeholder={asks(FIELD.headline, "The one line somebody reads first")}
           />
         </label>
 
@@ -337,7 +389,7 @@ export function BriefCopy({
             disabled={!canEdit}
             rows={3}
             className={cn(INPUT, "resize-y")}
-            placeholder="A sentence or two that backs up the line above"
+            placeholder={asks(FIELD.body, "A sentence or two that backs up the line above")}
           />
         </label>
 

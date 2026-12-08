@@ -35,6 +35,7 @@ export function BriefSection({
   siteId,
   path,
   section,
+  added,
   index,
   total,
   direction,
@@ -55,6 +56,8 @@ export function BriefSection({
   siteId: string;
   path: string;
   section: PageSection;
+  /** True when the client asked for this band themselves, so there is nothing on the page to show. */
+  added: boolean;
   index: number;
   total: number;
   direction: DirectionOption | null;
@@ -98,7 +101,9 @@ export function BriefSection({
             Part {index + 1} of {total}
           </p>
           <h3 className="text-[18px] leading-6 font-semibold">{section.name}</h3>
-          <p className="text-[12px] text-muted">{NAMED_FROM[section.namedFrom]}</p>
+          <p className="text-[12px] text-muted">
+            {added ? "You added this part. It is not on your site today." : NAMED_FROM[section.namedFrom]}
+          </p>
         </div>
         <p className="text-[12px] text-muted" aria-live="polite">
           {saving ? "Saving" : saved ? "Saved" : ""}
@@ -127,20 +132,29 @@ export function BriefSection({
         </div>
 
         <div className="flex flex-col gap-2">
-          <h4 className="text-[14px] font-semibold">What it says now</h4>
-          {section.text.trim() ? (
-            <div className="max-h-32 overflow-y-auto rounded-[8px] border border-line bg-surface-2 p-3 text-[13px] leading-5 text-muted">
-              {section.text.trim()}
-            </div>
+          <h4 className="text-[14px] font-semibold">{added ? "What is here today" : "What it says now"}</h4>
+          {added ? (
+            <p className="text-[13px] text-muted">
+              Nothing yet. This part is new, so there is nothing of yours to replace: everything you say
+              here is what it will be built from.
+            </p>
           ) : (
-            <p className="text-[13px] text-muted">There are no words in this part today.</p>
+            <>
+              {section.text.trim() ? (
+                <div className="max-h-32 overflow-y-auto rounded-[8px] border border-line bg-surface-2 p-3 text-[13px] leading-5 text-muted">
+                  {section.text.trim()}
+                </div>
+              ) : (
+                <p className="text-[13px] text-muted">There are no words in this part today.</p>
+              )}
+              <p className="text-[12px] text-muted">
+                {section.images.length
+                  ? `${section.images.length} picture${section.images.length === 1 ? "" : "s"} in it today.`
+                  : "No pictures in it today."}
+                {section.hasMotion ? " Something in it already moves." : ""}
+              </p>
+            </>
           )}
-          <p className="text-[12px] text-muted">
-            {section.images.length
-              ? `${section.images.length} picture${section.images.length === 1 ? "" : "s"} in it today.`
-              : "No pictures in it today."}
-            {section.hasMotion ? " Something in it already moves." : ""}
-          </p>
         </div>
       </div>
 
@@ -158,6 +172,7 @@ export function BriefSection({
             copy={brief.copy}
             prefilled={brief.prefilled}
             origin={origin}
+            placeholders={prefill?.placeholders}
             canStructure={canStructure}
             canEdit={canEdit}
             imageKey={imageKey}
@@ -203,7 +218,7 @@ export function BriefSection({
 
       <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
         <div className="flex flex-wrap items-center gap-2">
-          <Button variant="ghost" onClick={onBack} disabled={index === 0}>
+          <Button variant="ghost" onClick={onBack}>
             <ArrowLeft aria-hidden className="size-4" strokeWidth={1.75} />
             Back
           </Button>

@@ -31,6 +31,7 @@ export function StagePill({ stage, text }: { stage: PageDesignStage; text: strin
         stage === "brief_in_progress" && "border-line-strong text-fg",
         stage === "options_ready" && "border-warn/60 text-warn",
         stage === "picked_building" && "border-accent/40 text-fg",
+        stage === "preview_published" && "border-accent/40 text-accent",
         stage === "live" && "border-accent/50 text-accent",
       )}
     >

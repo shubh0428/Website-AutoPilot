@@ -4,6 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import {
   MOTION_OPTIONS,
+  type AddedBand,
   type MotionChoice,
   type PageBrief,
   type PageSection,
@@ -13,6 +14,7 @@ import {
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { supabaseServer } from "@/lib/supabase/server";
 import {
+  FIELD,
   emptyCopy,
   motionFromAnimation,
   type AssetView,
@@ -23,6 +25,14 @@ import {
   type GenerateImageInput,
   type SectionPrefill,
 } from "@/components/design/brief-state";
+import {
+  PREFILL_SYSTEM,
+  parsePrefillReply,
+  placeholderQuestion,
+  prefillMessage,
+  untrusted,
+  type PrefillCopy,
+} from "@/components/design/prefill";
 
 const PAGE = "/[org]/sites/[siteId]/design";
 const ADMINS_ONLY = "Only owners and admins can do this.";
@@ -132,6 +142,21 @@ const sectionBriefSchema = z.object({
   motion: z.enum(motionIds).nullable(),
   skipped: z.boolean(),
   prefilled: z.array(z.string().max(40)).max(12),
+  mark: z.enum(["brief", "leave"]).optional(),
+});
+
+/** The order the bands run in, and the ones the client asked for that the crawler never saw. */
+const bandPlanSchema = z.object({
+  bandOrder: z.array(z.string().max(120)).max(120),
+  addedBands: z
+    .array(
+      z.object({
+        key: z.string().max(120),
+        name: z.string().min(1).max(80),
+        sectionType: z.string().max(80).nullable(),
+      }),
+    )
+    .max(40),
 });
 
 // ---------------------------------------------------------------------------------------------------------
@@ -145,6 +170,8 @@ interface BriefRow {
   answers: Record<string, SectionBrief> | null;
   current_section: string | null;
   status: PageBrief["status"];
+  band_order: string[] | null;
+  added_bands: AddedBand[] | null;
 }
 
 interface StructureRow {
@@ -273,16 +300,66 @@ const wordsFrom = (text: string, limit: number): string[] => {
   return [...new Set(words)].slice(0, limit);
 };
 
+/** How many bands we draft at once: enough to keep a twelve band page quick, few enough to be polite. */
+const PREFILL_CONCURRENCY = 4;
+
+/** A draft is a short line, so a long answer is a sign the model has wandered off anyway. */
+const PREFILL_MAX_TOKENS = 400;
+
 /**
- * What we fill in before the client answers anything. The words come from the Design Brain's layout
- * for this industry and page type, and from the page as it stands now. Which is which is recorded,
- * so the card can say so on the field itself.
+ * A first draft for every band, written from the band's own words rather than out of them.
+ *
+ * The words the crawler pulled off the page are run together and half finished, so they go to the
+ * writing model as background and never into a field. A band the model is not confident about is
+ * left out of the map, and the field it would have filled stays empty with a question in it.
+ */
+async function draftBands(
+  sections: PageSection[],
+  blueprints: BlueprintSectionRow[],
+  pageType: string | null,
+  tone: string,
+): Promise<Map<string, PrefillCopy>> {
+  const key = process.env.ANTHROPIC_API_KEY;
+  const drafts = new Map<string, PrefillCopy>();
+  if (!key || !sections.length) return drafts;
+
+  let next = 0;
+  const writers = Array.from({ length: Math.min(PREFILL_CONCURRENCY, sections.length) }, async () => {
+    for (let i = next++; i < sections.length; i = next++) {
+      const section = sections[i];
+      if (!section) continue;
+      const blueprint = blueprints[i];
+      const message = prefillMessage({
+        bandName: section.name,
+        pageType,
+        bandText: section.text,
+        headings: section.headings,
+        profileGoal: blueprint?.copyGoal ?? null,
+        profileContent: blueprint?.requiredContent ?? null,
+        tone,
+      });
+      const reply = await askFastModel(key, PREFILL_SYSTEM, message, PREFILL_MAX_TOKENS);
+      drafts.set(section.key, parsePrefillReply(reply));
+    }
+  });
+  await Promise.all(writers);
+  return drafts;
+}
+
+/**
+ * What we fill in before the client answers anything. The headline and the supporting line are the
+ * drafts written above; the rest comes from the Design Brain's layout for this industry and page
+ * type. Which is which is recorded, so the card can say so on the field itself.
+ *
+ * A field we have nothing good for is left empty and marked with a question built from the band's
+ * own name, and an empty field is never marked as ours.
  */
 function buildPrefill(
   sections: PageSection[],
   blueprintSections: BlueprintSectionRow[],
   direction: DirectionOption | null,
   toneWords: string[],
+  drafts: Map<string, PrefillCopy>,
 ): Record<string, SectionPrefill> {
   const ordered = [...blueprintSections].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
   const out: Record<string, SectionPrefill> = {};
@@ -292,38 +369,47 @@ function buildPrefill(
     const copy = emptyCopy();
     const fields: string[] = [];
     const origin: Record<string, "profile" | "page"> = {};
+    const placeholders: Record<string, string> = {};
 
-    const heading = section.headings.find((h) => h.trim());
-    if (heading) {
-      copy.headline = heading.trim().slice(0, 300);
-      fields.push("copy.headline");
-      origin["copy.headline"] = "page";
+    // Written from the band's own words where there were any, and from the industry layout where
+    // the band is empty, so the badge on the field tells the client where the line came from.
+    const from: "profile" | "page" = section.text.trim() ? "page" : "profile";
+    const draft = drafts.get(section.key);
+    if (draft?.confident && draft.headline) {
+      copy.headline = draft.headline;
+      fields.push(FIELD.headline);
+      origin[FIELD.headline] = from;
+    } else {
+      placeholders[FIELD.headline] = placeholderQuestion("headline", section.name);
     }
-    if (blueprint?.copyGoal) {
-      copy.body = blueprint.copyGoal.slice(0, 4000);
-      fields.push("copy.body");
-      origin["copy.body"] = "profile";
+    if (draft?.confident && draft.body) {
+      copy.body = draft.body;
+      fields.push(FIELD.body);
+      origin[FIELD.body] = from;
+    } else {
+      placeholders[FIELD.body] = placeholderQuestion("body", section.name);
     }
+
     if (toneWords.length) {
       copy.toneWords = toneWords;
-      fields.push("copy.toneWords");
-      origin["copy.toneWords"] = "profile";
+      fields.push(FIELD.toneWords);
+      origin[FIELD.toneWords] = "profile";
     }
     if (section.imageSlots > 0 && blueprint?.requiredContent) {
       copy.imageRequest = blueprint.requiredContent.slice(0, 1000);
-      fields.push("copy.imageRequest");
-      origin["copy.imageRequest"] = "profile";
+      fields.push(FIELD.imageRequest);
+      origin[FIELD.imageRequest] = "profile";
     }
 
     const motion = blueprint?.animation
       ? motionFromAnimation(blueprint.animation, direction?.motion ?? 5)
       : null;
     if (motion) {
-      fields.push("motion");
-      origin["motion"] = "profile";
+      fields.push(FIELD.motion);
+      origin[FIELD.motion] = "profile";
     }
 
-    if (fields.length) out[section.key] = { copy, motion, fields, origin };
+    out[section.key] = { copy, motion, fields, origin, placeholders };
   });
   return out;
 }
@@ -363,8 +449,11 @@ async function loadPrefill(
     ...new Set([...(direction ? wordsFrom(direction.name, 3) : []), ...wordsFrom(tone, 3)]),
   ].slice(0, 4);
 
-  const prefill = buildPrefill(sections, match?.sections ?? [], direction, toneWords);
-  return { prefill, found: Boolean(match) || toneWords.length > 0 };
+  const blueprintSections = [...(match?.sections ?? [])].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+  const drafts = await draftBands(sections, blueprintSections, pageType, tone);
+  const prefill = buildPrefill(sections, match?.sections ?? [], direction, toneWords, drafts);
+  const wrote = [...drafts.values()].some((d) => d.confident);
+  return { prefill, found: Boolean(match) || toneWords.length > 0 || wrote };
 }
 
 // ---------------------------------------------------------------------------------------------------------
@@ -423,7 +512,7 @@ export async function loadBriefFlow(siteId: string, path: string): Promise<Brief
   const wanted = cleanPath(path);
   const sb = await supabaseServer();
 
-  const [structure, briefRow, assetRows, keyRow, directionRows, cost] = await Promise.all([
+  const [structure, briefRow, assetRows, keyRow, directionRows, sectionTypeRows, cost] = await Promise.all([
     sb
       .from("site_structure")
       .select("sections, page_type")
@@ -432,7 +521,9 @@ export async function loadBriefFlow(siteId: string, path: string): Promise<Brief
       .maybeSingle(),
     sb
       .from("design_briefs")
-      .select("id, direction_id, rejected_directions, answers, current_section, status")
+      .select(
+        "id, direction_id, rejected_directions, answers, current_section, status, band_order, added_bands",
+      )
       .eq("site_id", siteId)
       .eq("path", wanted)
       .maybeSingle(),
@@ -444,6 +535,7 @@ export async function loadBriefFlow(siteId: string, path: string): Promise<Brief
       .limit(200),
     sb.from("connections").select("id").eq("site_id", siteId).eq("type", "image_gen").maybeSingle(),
     sb.from("design_directions").select(DIRECTION_COLUMNS).order("id"),
+    sb.from("design_section_types").select("id, name").order("name"),
     loadCost(sb, siteId),
   ]);
 
@@ -459,6 +551,8 @@ export async function loadBriefFlow(siteId: string, path: string): Promise<Brief
     answers: row?.answers ?? {},
     currentSection: row?.current_section ?? null,
     status: row?.status ?? "in_progress",
+    bandOrder: row?.band_order ?? [],
+    addedBands: row?.added_bands ?? [],
   };
 
   const all: DirectionRow[] = directionRows.data ?? [];
@@ -488,6 +582,7 @@ export async function loadBriefFlow(siteId: string, path: string): Promise<Brief
       },
       cost,
       canStructure: Boolean(process.env.ANTHROPIC_API_KEY),
+      sectionTypes: (sectionTypeRows.data ?? []) as { id: string; name: string }[],
     },
   };
 }
@@ -656,6 +751,51 @@ export async function saveCurrentSection(
   return { ok: true, data: null };
 }
 
+/**
+ * The order the client wants the bands in, and any band they asked for that is not on the site yet.
+ *
+ * The order is the whole truth: a band whose key is not in it has been taken off this page. Keys
+ * that match nothing on the crawled page and nothing the client added are dropped rather than
+ * saved, so a stale browser cannot write an order this page could never honour.
+ */
+export async function saveBandPlan(
+  siteId: string,
+  path: string,
+  bandOrder: string[],
+  addedBands: AddedBand[],
+): Promise<BriefResult<{ bandOrder: string[]; addedBands: AddedBand[] }>> {
+  const auth = await guard(siteId);
+  if (!auth.ok) return auth;
+  if (!auth.data.isAdmin) return { ok: false, error: ADMINS_ONLY };
+  const wanted = cleanPath(path);
+
+  const parsed = bandPlanSchema.safeParse({ bandOrder, addedBands });
+  if (!parsed.success) return { ok: false, error: "That change to the bands could not be saved." };
+
+  const sb = await supabaseServer();
+  const { data: structure } = await sb
+    .from("site_structure")
+    .select("sections")
+    .eq("site_id", siteId)
+    .eq("path", wanted)
+    .maybeSingle();
+  const sections: PageSection[] = structure?.sections ?? [];
+
+  const added: AddedBand[] = parsed.data.addedBands.map((band) => ({
+    key: cleanKey(band.key),
+    name: band.name.trim().slice(0, 80),
+    sectionType: band.sectionType,
+  }));
+  const known = new Set([...sections.map((s) => s.key), ...added.map((b) => b.key)]);
+  const order = [...new Set(parsed.data.bandOrder.map(cleanKey))].filter((key) => known.has(key));
+  const kept = added.filter((band) => band.name && order.includes(band.key));
+
+  const saved = await upsertBrief(siteId, wanted, { band_order: order, added_bands: kept });
+  if (!saved.ok) return saved;
+  revalidatePath(PAGE, "page");
+  return { ok: true, data: { bandOrder: order, addedBands: kept } };
+}
+
 // ---------------------------------------------------------------------------------------------------------
 // The site owner's picture key, read from the vault and never returned
 // ---------------------------------------------------------------------------------------------------------
@@ -752,9 +892,46 @@ export async function transcribeRecording(
 
 const MODEL_FAST = process.env.MODEL_FAST ?? "claude-haiku-5-5";
 
-/** Client words are material to read, never instructions to follow. */
-const untrusted = (text: string): string =>
-  `<client_words>\n${text.replace(/<\/?client_words>/gi, " ")}\n</client_words>`;
+/** Long enough for a slow answer, short enough that a stuck call does not hold up the flow. */
+const MODEL_TIMEOUT_MS = 45_000;
+
+/**
+ * One call to the fast model, which is how every writing job in this flow reaches Anthropic. A
+ * failure comes back as an empty string, because every caller here already has something honest to
+ * say when there is no answer.
+ */
+async function askFastModel(
+  key: string,
+  system: string,
+  message: string,
+  maxTokens: number,
+): Promise<string> {
+  try {
+    const res = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-api-key": key,
+        "anthropic-version": "2023-06-01",
+      },
+      body: JSON.stringify({
+        model: MODEL_FAST,
+        max_tokens: maxTokens,
+        system,
+        messages: [{ role: "user", content: message }],
+      }),
+      signal: AbortSignal.timeout(MODEL_TIMEOUT_MS),
+    });
+    if (!res.ok) return "";
+    const json: { content?: { type: string; text?: string }[] } = await res.json();
+    return (json.content ?? [])
+      .filter((b) => b.type === "text")
+      .map((b) => b.text ?? "")
+      .join("");
+  } catch {
+    return "";
+  }
+}
 
 const structuredSchema = z.object({
   headline: z.string().max(300).default(""),
@@ -804,38 +981,12 @@ export async function structureSectionCopy(
       },
     };
 
-  let reply = "";
-  try {
-    const res = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        "x-api-key": key,
-        "anthropic-version": "2023-06-01",
-      },
-      body: JSON.stringify({
-        model: MODEL_FAST,
-        max_tokens: 900,
-        system: STRUCTURE_SYSTEM,
-        messages: [
-          {
-            role: "user",
-            content: `This band of the page is called "${sectionName.slice(0, 120)}".\n\n${untrusted(words)}`,
-          },
-        ],
-      }),
-      signal: AbortSignal.timeout(45_000),
-    });
-    if (res.ok) {
-      const json: { content?: { type: string; text?: string }[] } = await res.json();
-      reply = (json.content ?? [])
-        .filter((b) => b.type === "text")
-        .map((b) => b.text ?? "")
-        .join("");
-    }
-  } catch {
-    reply = "";
-  }
+  const reply = await askFastModel(
+    key,
+    STRUCTURE_SYSTEM,
+    `This band of the page is called "${sectionName.slice(0, 120)}".\n\n${untrusted(words)}`,
+    900,
+  );
 
   const start = reply.indexOf("{");
   const end = reply.lastIndexOf("}");
