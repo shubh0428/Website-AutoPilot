@@ -47,6 +47,8 @@ export interface ComposeInput {
   pageType: PageTypeId;
   pageUrl?: string;
   industryId?: string;
+  /** The style the client chose, which overrides the industry's own first choice. */
+  directionId?: string;
 }
 
 /**
@@ -134,6 +136,7 @@ export const composeOptions = async (
 
   const context = await getDesignContext(db, site.id, input.pageType, {
     industryId: input.industryId,
+    directionId: input.directionId,
   });
 
   if (context.brandKit && !context.brandKit.approved)

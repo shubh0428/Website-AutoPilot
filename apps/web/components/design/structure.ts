@@ -37,16 +37,25 @@ export interface RecommendationRowForStage {
   status: string;
 }
 
+/** A change of ours that is published on the site, and the addresses it actually put pages at. */
+export interface LivePublication {
+  recommendationId: string;
+  /** The addresses the published files are served at, worked out from the files themselves. */
+  paths: string[];
+}
+
 /** Everything the pill for one page is worked out from. */
 export interface PageStageInput {
+  /** The page's own address, so a design published somewhere else is not read as this page. */
+  path: string;
   /** How many sections the crawler found on this page. */
   sectionCount: number;
   /** The brief for this page, when one has been started. */
   brief: BriefRow | null;
   /** The design options built for this page. */
   recommendations: RecommendationRowForStage[];
-  /** The ids of options whose change is live on the site now. */
-  liveRecommendationIds: readonly string[];
+  /** The changes of ours that are published on the site now. */
+  livePublications: readonly LivePublication[];
 }
 
 export interface PageStage {
@@ -59,7 +68,10 @@ export interface PageStage {
 /** One tab: a label, a link target and a pill, all read off the site. */
 export interface PageTabView extends PageStage {
   path: string;
+  /** Short enough to read in a row of tabs. */
   label: string;
+  /** The page's whole title, kept so hovering a shortened tab still shows all of it. */
+  fullTitle: string;
   /** The pill's words. A screen reader gets the same sentence a sighted reader does. */
   statusText: string;
 }
@@ -82,15 +94,24 @@ const NO_NAV_ORDER = 999;
  *
  * Read from the top down: live beats building, building beats options, options beat a half finished
  * brief, and a page nobody has touched is not started.
+ *
+ * A page only counts as live when a published change actually put a design at that page's own
+ * address. A design published beside the page, as its own address for the client to look at, leaves
+ * the page they have today untouched, so the pill keeps saying the work is still in progress.
  */
 export function pageStage(input: PageStageInput): PageStage {
   const sectionCount = Math.max(0, input.sectionCount);
   const sectionsDone = Math.min(sectionCount, countAnsweredSections(input.brief?.answers));
   const base = { sectionsDone, sectionCount };
 
-  const live = new Set(input.liveRecommendationIds);
+  const wanted = tidyPath(input.path);
+  const replacedThisPage = new Set(
+    input.livePublications
+      .filter((pub) => pub.paths.some((path) => tidyPath(path) === wanted))
+      .map((pub) => pub.recommendationId),
+  );
   const built = input.recommendations.filter((r) => r.status === "built");
-  if (built.some((r) => live.has(r.id))) return { ...base, stage: "live" };
+  if (built.some((r) => replacedThisPage.has(r.id))) return { ...base, stage: "live" };
 
   if (built.length || input.recommendations.some((r) => r.status === "picked")) {
     return { ...base, stage: "picked_building" };
@@ -101,6 +122,13 @@ export function pageStage(input: PageStageInput): PageStage {
   if (input.brief) return { ...base, stage: "brief_in_progress" };
 
   return { ...base, stage: "not_started" };
+}
+
+/** One form of an address, so a trailing slash never makes two names for the same page. */
+function tidyPath(path: string): string {
+  const trimmed = path.trim();
+  if (trimmed.length < 2) return HOME_PATH;
+  return trimmed.replace(/\/+$/, "") || HOME_PATH;
 }
 
 /**
@@ -143,10 +171,35 @@ export function stageText(stage: PageStage): string {
   }
 }
 
-/** The tab's name, taken from the page's own title, or its address when it has no title. */
+/** Longer than this and a row of tabs becomes a wall of words, so the address is used instead. */
+const MAX_LABEL = 24;
+
+/** Everything a site puts between the useful part of a title and the name of the business. */
+const TITLE_SEPARATORS = /[|\u2013\u2014-]/;
+
+/**
+ * The tab's name, short enough to read at a glance.
+ *
+ * A title is usually written for search engines, so the useful words sit in front of the first
+ * separator and the rest is the business name and the town. Take the front of it, and when that is
+ * still too long to sit in a tab, or there is no title at all, use the page's own address instead.
+ * Nothing here knows what any of these pages are called.
+ */
 export function tabLabel(row: { title: string | null; path: string }): string {
-  const title = row.title?.trim();
-  return title || row.path;
+  const head = (row.title ?? "").split(TITLE_SEPARATORS)[0]?.trim() ?? "";
+  if (head && head.length <= MAX_LABEL) return head;
+  return pathLabel(row.path);
+}
+
+/** The address turned into words, so /custom-furniture reads as a person would say it. */
+export function pathLabel(path: string): string {
+  const last = tidyPath(path).split("/").filter(Boolean).pop();
+  if (!last) return "Home";
+  const words = decodeURIComponent(last)
+    .replace(/\.[a-z0-9]+$/i, "")
+    .replace(/[-_]+/g, " ")
+    .trim();
+  return words ? words.charAt(0).toUpperCase() + words.slice(1) : "Home";
 }
 
 /** Site navigation order, with the home page first whatever order the crawler wrote it in. */
@@ -237,23 +290,56 @@ export function recommendationsByPath(
 export function pathOf(url: string | null): string | null {
   if (!url) return null;
   try {
-    const path = new URL(url).pathname;
-    return path.length > 1 ? path.replace(/\/+$/, "") || HOME_PATH : HOME_PATH;
+    return tidyPath(new URL(url).pathname);
   } catch {
-    return url.startsWith("/") ? url : null;
+    return url.startsWith("/") ? tidyPath(url) : null;
   }
 }
 
-/** The option ids whose change is live on the site now, read off the changes we published. */
-export function liveRecommendationIds(fixes: { payload: unknown }[]): string[] {
-  const ids: string[] = [];
+/** Directory names a build puts in front of the address a file is actually served at. */
+const WEB_ROOTS: Record<string, true> = {
+  public: true,
+  static: true,
+  dist: true,
+  out: true,
+  build: true,
+  www: true,
+};
+
+/**
+ * The changes of ours that are published on the site, each with the addresses it put a page at.
+ *
+ * The address matters. Publishing a design beside the page, at an address of its own, is not the
+ * same as replacing the page, and the pill must not claim it is.
+ */
+export function livePublications(fixes: { payload: unknown }[]): LivePublication[] {
+  const out: LivePublication[] = [];
   for (const fix of fixes) {
     const payload = fix.payload;
     if (!payload || typeof payload !== "object") continue;
-    const id = (payload as Record<string, unknown>).recommendation_id;
-    if (typeof id === "string") ids.push(id);
+    const record = payload as Record<string, unknown>;
+    const id = record.recommendation_id;
+    if (typeof id !== "string") continue;
+    const files = Array.isArray(record.files) ? record.files : [];
+    out.push({
+      recommendationId: id,
+      paths: files.filter((f): f is string => typeof f === "string").map(servedPath),
+    });
   }
-  return ids;
+  return out;
+}
+
+/**
+ * The address a published file is served at: the folder the build publishes from is dropped, the
+ * file extension goes, and an index file stands for the folder it sits in.
+ */
+export function servedPath(file: string): string {
+  const parts = file.split("/").filter(Boolean);
+  if (parts.length && WEB_ROOTS[parts[0]!.toLowerCase()]) parts.shift();
+  const last = parts.pop() ?? "";
+  const name = last.replace(/\.[a-z0-9]+$/i, "");
+  if (name && name.toLowerCase() !== "index") parts.push(name);
+  return tidyPath(`/${parts.join("/")}`);
 }
 
 /**
@@ -282,16 +368,23 @@ export async function loadSiteStructure(sb: SupabaseClient, siteId: string): Pro
   const pages = sortStructureRows((structureRows ?? []) as StructureRow[]).map(toPageStructure);
   const briefs = new Map(((briefRows ?? []) as BriefRow[]).map((b) => [b.path, b]));
   const recs = recommendationsByPath(pages, (recRows ?? []) as RecommendationRowForStage[]);
-  const live = liveRecommendationIds((fixRows ?? []) as { payload: unknown }[]);
+  const live = livePublications((fixRows ?? []) as { payload: unknown }[]);
 
   const tabs = pages.map((page) => {
     const stage = pageStage({
+      path: page.path,
       sectionCount: page.sections.length,
       brief: briefs.get(page.path) ?? null,
       recommendations: recs.get(page.path) ?? [],
-      liveRecommendationIds: live,
+      livePublications: live,
     });
-    return { ...stage, path: page.path, label: tabLabel(page), statusText: stageText(stage) };
+    return {
+      ...stage,
+      path: page.path,
+      label: tabLabel(page),
+      fullTitle: page.title?.trim() || page.path,
+      statusText: stageText(stage),
+    };
   });
 
   return { pages, tabs };

@@ -17,8 +17,9 @@ import {
   SkeletonRegion,
   TabStripSkeleton,
 } from "@/components/design/skeleton";
-import { loadSiteStructure } from "@/components/design/structure";
+import { loadSiteStructure, pathOf } from "@/components/design/structure";
 import { BriefSlot, DesignTabs, PAGE_PARAM, ScanSiteCard } from "@/components/design/tabs";
+import { BriefFlow } from "@/components/design/brief-flow";
 
 export const metadata: Metadata = { title: "Design" };
 
@@ -125,13 +126,23 @@ async function Pages({
 
   const selected = pages.find((p) => p.path === selectedPath) ?? pages[0]!;
   const { pages: designed } = await designTab(siteId);
-  const design = selected.pageType ? designed.find((d) => d.pageType === selected.pageType) : undefined;
+
+  // The panel belongs to the open tab and nothing else. A set of designs is shown here when it was
+  // built for this page's address, or when this is the only page of its kind on the site. Two pages
+  // of the same kind never show each other's designs.
+  const onlyPageOfItsType =
+    Boolean(selected.pageType) && pages.filter((p) => p.pageType === selected.pageType).length === 1;
+  const design =
+    designed.find((d) => pathOf(d.pageUrl) === selected.path) ??
+    (onlyPageOfItsType ? designed.find((d) => d.pageType === selected.pageType) : undefined);
 
   return (
     <Arrived>
       <DesignTabs tabs={tabs} selectedPath={selected.path}>
         <BriefSlot siteId={siteId} page={selected}>
           <WhatIsOnThisPage page={selected} />
+          {/* The brief for this page: pick a style, then one band at a time. */}
+          <BriefFlow siteId={siteId} page={selected} canEdit={canDecide} />
           {design ? (
             <PageDesign
               siteId={siteId}

@@ -107,6 +107,7 @@ export function DesignTabs({
               aria-selected={isSelected}
               aria-controls="design-panel"
               tabIndex={isSelected ? 0 : -1}
+              title={tab.fullTitle}
               onClick={() => open(tab.path)}
               className={cn(
                 "touch-target flex shrink-0 flex-col items-start gap-1 rounded-[8px] border px-3 py-2 text-left",

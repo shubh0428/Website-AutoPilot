@@ -49,6 +49,8 @@ export const composeGraph = async (ctx: JobContext): Promise<Record<string, unkn
     pageType?: PageTypeId;
     path?: string;
     industryId?: string;
+    /** The style the client chose before answering a single question. */
+    directionId?: string;
     /** Draft with the strong model instead, so two models can be compared on the same page. */
     model?: "mid" | "strong";
   };
@@ -60,9 +62,19 @@ export const composeGraph = async (ctx: JobContext): Promise<Record<string, unkn
 
   const facts = await readPageFacts(url, site.name);
 
+  // The style the client picked wins over the industry's default. Without this the brief's first
+  // question, which is the one they answer before any other, would change nothing.
+  const { data: brief } = await db
+    .from("design_briefs")
+    .select("direction_id")
+    .eq("site_id", site.id)
+    .eq("path", path)
+    .maybeSingle();
+  const directionId = input.directionId ?? (brief?.direction_id as string | undefined);
+
   const result = await composeOptions(
     ctx,
-    { pageType, pageUrl: url, industryId: input.industryId },
+    { pageType, pageUrl: url, industryId: input.industryId, directionId },
     async (context, option, patterns) => {
       const built = await buildOptionHtml(ctx, context, option, patterns, facts, input.model ?? "mid");
       return { html: wrapPage(built, facts.pageTitle), css: built.css };

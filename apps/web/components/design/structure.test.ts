@@ -1,14 +1,17 @@
 import { describe, expect, it } from "vitest";
 import {
   countAnsweredSections,
-  liveRecommendationIds,
+  livePublications,
   pageStage,
+  pathLabel,
   pathOf,
   recommendationsByPath,
+  servedPath,
   sortStructureRows,
   stageText,
   tabLabel,
   type BriefRow,
+  type PageStageInput,
   type RecommendationRowForStage,
 } from "./structure";
 
@@ -27,79 +30,120 @@ const rec = (id: string, status: string, url: string | null = null): Recommendat
 
 const answered = { copy: { headline: "A line" }, images: [], motion: null, skipped: false, prefilled: [] };
 
+/** The page under test, with nothing happening to it until a case says otherwise. */
+const input = (over: Partial<PageStageInput> = {}): PageStageInput => ({
+  path: "/",
+  sectionCount: 7,
+  brief: null,
+  recommendations: [],
+  livePublications: [],
+  ...over,
+});
+
 describe("The pill on a page tab", () => {
   it("says not started when nobody has touched the page", () => {
-    const stage = pageStage({
-      sectionCount: 7,
-      brief: null,
-      recommendations: [],
-      liveRecommendationIds: [],
-    });
+    const stage = pageStage(input());
     expect(stage).toEqual({ stage: "not_started", sectionsDone: 0, sectionCount: 7 });
     expect(stageText(stage)).toBe("Not started");
   });
 
   it("counts the sections done while the brief is being filled in", () => {
-    const stage = pageStage({
-      sectionCount: 7,
-      brief: brief({ a: answered, b: { ...answered, copy: null, skipped: true }, c: { copy: null } }),
-      recommendations: [],
-      liveRecommendationIds: [],
-    });
+    const stage = pageStage(
+      input({
+        brief: brief({ a: answered, b: { ...answered, copy: null, skipped: true }, c: { copy: null } }),
+      }),
+    );
     expect(stage).toEqual({ stage: "brief_in_progress", sectionsDone: 2, sectionCount: 7 });
     expect(stageText(stage)).toBe("Brief in progress, 2 of 7 sections done");
   });
 
   it("says options are ready once designs have been shown", () => {
-    const stage = pageStage({
-      sectionCount: 4,
-      brief: brief({ a: answered }, "ready"),
-      recommendations: [rec("r1", "shown"), rec("r2", "shown")],
-      liveRecommendationIds: [],
-    });
+    const stage = pageStage(
+      input({
+        sectionCount: 4,
+        brief: brief({ a: answered }, "ready"),
+        recommendations: [rec("r1", "shown"), rec("r2", "shown")],
+      }),
+    );
     expect(stage.stage).toBe("options_ready");
     expect(stageText(stage)).toBe("Options ready");
   });
 
   it("says picked and building once one of them is chosen", () => {
-    const stage = pageStage({
-      sectionCount: 4,
-      brief: brief({ a: answered }, "building"),
-      recommendations: [rec("r1", "picked"), rec("r2", "shown")],
-      liveRecommendationIds: [],
-    });
+    const stage = pageStage(
+      input({
+        brief: brief({ a: answered }, "building"),
+        recommendations: [rec("r1", "picked"), rec("r2", "shown")],
+      }),
+    );
     expect(stage.stage).toBe("picked_building");
     expect(stageText(stage)).toBe("Picked and building");
   });
 
   it("stays on picked and building while a built design waits for approval", () => {
-    const stage = pageStage({
-      sectionCount: 4,
-      brief: null,
-      recommendations: [rec("r1", "built")],
-      liveRecommendationIds: ["other"],
-    });
+    const stage = pageStage(input({ recommendations: [rec("r1", "built")] }));
     expect(stage.stage).toBe("picked_building");
   });
 
-  it("says live once the built design is published", () => {
-    const stage = pageStage({
-      sectionCount: 4,
-      brief: brief({ a: answered }, "built"),
-      recommendations: [rec("r1", "built"), rec("r2", "shown")],
-      liveRecommendationIds: ["r1"],
-    });
+  it("does not call a page live when the design was published beside it", () => {
+    // The published change put a page at an address of its own. The page the client has today is
+    // untouched, so this page is not live however long that published page has been up.
+    const stage = pageStage(
+      input({
+        path: "/",
+        recommendations: [rec("r1", "built")],
+        livePublications: livePublications([
+          { payload: { recommendation_id: "r1", files: ["public/design-preview/home.html"] } },
+        ]),
+      }),
+    );
+    expect(stage.stage).toBe("picked_building");
+    expect(stageText(stage)).toBe("Picked and building");
+  });
+
+  it("does not call a page live on the strength of another page's published design", () => {
+    const stage = pageStage(
+      input({
+        path: "/contact",
+        recommendations: [rec("r1", "built")],
+        livePublications: [{ recommendationId: "r1", paths: ["/"] }],
+      }),
+    );
+    expect(stage.stage).toBe("picked_building");
+  });
+
+  it("says live once a design has replaced the page itself", () => {
+    const stage = pageStage(
+      input({
+        path: "/contact",
+        sectionCount: 4,
+        brief: brief({ a: answered }, "built"),
+        recommendations: [rec("r1", "built"), rec("r2", "shown")],
+        livePublications: livePublications([
+          { payload: { recommendation_id: "r1", files: ["public/contact.html"] } },
+        ]),
+      }),
+    );
     expect(stage.stage).toBe("live");
     expect(stageText(stage)).toBe("Live");
   });
 
+  it("says live for the front page when the design replaced its index file", () => {
+    const stage = pageStage(
+      input({
+        recommendations: [rec("r1", "built")],
+        livePublications: livePublications([
+          { payload: { recommendation_id: "r1", files: ["public/index.html"] } },
+        ]),
+      }),
+    );
+    expect(stage.stage).toBe("live");
+  });
+
   it("never counts more sections done than the page has", () => {
-    const stage = pageStage({
-      sectionCount: 1,
-      brief: brief({ a: answered, b: answered, c: answered }),
-      recommendations: [],
-      liveRecommendationIds: [],
-    });
+    const stage = pageStage(
+      input({ sectionCount: 1, brief: brief({ a: answered, b: answered, c: answered }) }),
+    );
     expect(stage.sectionsDone).toBe(1);
   });
 
@@ -128,6 +172,29 @@ describe("Reading the answers", () => {
   });
 });
 
+describe("Where a published change actually put a page", () => {
+  it("drops the folder a build publishes from and the file extension", () => {
+    expect(servedPath("public/design-preview/home.html")).toBe("/design-preview/home");
+    expect(servedPath("dist/contact.html")).toBe("/contact");
+    expect(servedPath("src/pages/contact.tsx")).toBe("/src/pages/contact");
+  });
+
+  it("reads an index file as the folder it sits in", () => {
+    expect(servedPath("public/index.html")).toBe("/");
+    expect(servedPath("public/contact/index.html")).toBe("/contact");
+  });
+
+  it("reads the published addresses off the changes that went live", () => {
+    expect(
+      livePublications([
+        { payload: { recommendation_id: "r1", files: ["public/contact.html"] } },
+        { payload: { files: ["public/contact.html"] } },
+        { payload: null },
+      ]),
+    ).toEqual([{ recommendationId: "r1", paths: ["/contact"] }]);
+  });
+});
+
 describe("Ordering and naming the tabs", () => {
   it("puts the site's own front page first, then navigation order", () => {
     const rows = [
@@ -138,9 +205,28 @@ describe("Ordering and naming the tabs", () => {
     expect(sortStructureRows(rows).map((r) => r.path)).toEqual(["/", "/a", "/b"]);
   });
 
-  it("takes the label off the row, never out of the code", () => {
-    expect(tabLabel({ title: "  Whatever they called it  ", path: "/x" })).toBe("Whatever they called it");
-    expect(tabLabel({ title: null, path: "/x" })).toBe("/x");
+  it("keeps only the part of the title in front of the first separator", () => {
+    expect(tabLabel({ title: "Custom furniture | Some firm, somewhere", path: "/x" })).toBe(
+      "Custom furniture",
+    );
+    expect(tabLabel({ title: "Get in touch - Some firm", path: "/x" })).toBe("Get in touch");
+  });
+
+  it("keeps a short title that has no separator in it", () => {
+    expect(tabLabel({ title: "  What we do  ", path: "/x" })).toBe("What we do");
+  });
+
+  it("falls back to the address when the title is empty or still too long", () => {
+    expect(tabLabel({ title: null, path: "/custom-furniture" })).toBe("Custom furniture");
+    expect(tabLabel({ title: "   ", path: "/custom_furniture/" })).toBe("Custom furniture");
+    expect(
+      tabLabel({ title: "A title with no separator that runs on and on and on", path: "/our-work" }),
+    ).toBe("Our work");
+  });
+
+  it("names the front page from its address when it has no usable title", () => {
+    expect(tabLabel({ title: null, path: "/" })).toBe("Home");
+    expect(pathLabel("/")).toBe("Home");
   });
 });
 
@@ -163,11 +249,5 @@ describe("Matching designs to pages", () => {
     expect(pathOf("https://example.com/a/")).toBe("/a");
     expect(pathOf("/a")).toBe("/a");
     expect(pathOf("not an address")).toBe(null);
-  });
-
-  it("reads the published option ids off the changes that went live", () => {
-    expect(liveRecommendationIds([{ payload: { recommendation_id: "r1" } }, { payload: {} }])).toEqual([
-      "r1",
-    ]);
   });
 });
