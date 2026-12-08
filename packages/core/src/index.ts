@@ -7,3 +7,4 @@ export * from "./jobs";
 export * from "./text";
 export * from "./niches";
 export * from "./scan";
+export * from "./structure";

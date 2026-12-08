@@ -36,6 +36,7 @@ export const JOB_TYPES = [
   "design_compose",
   "design_build",
   "design_curate",
+  "design_structure",
 ] as const;
 export type JobType = (typeof JOB_TYPES)[number];
 
@@ -70,6 +71,7 @@ export const JOB_QUEUE: Record<JobType, QueueName> = {
   design_compose: "fix",
   design_build: "fix",
   design_curate: "oracle",
+  design_structure: "diagnose",
 };
 
 /** Jobs that write to a client site take the per site lock (one write job per site at a time). */
