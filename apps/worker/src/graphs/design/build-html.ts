@@ -169,6 +169,8 @@ ${pairLines || "- text #000000 on background #ffffff (contrast 21 to 1)"}
    must be exactly one of the background colours listed above, and the text on it exactly the colour
    paired with it. Never invent a new shade to sit behind text, however close it looks. A mid grey
    panel with pale text on it is the single most common reason a design is rejected.
+   A colour behind text must be exactly one of the listed backgrounds. Never darken, lighten or adjust
+   it, even slightly: a shade that looks the same can turn a pair that passes into one that fails.
    Decoration that holds no text, a rule, a border, a block of colour, may be any brand tint you like.
 7. Anything that scrolls sideways, a carousel, a row of cards, any element with overflow set to auto or
    scroll, must be reachable by keyboard: give it tabindex="0" and an aria-label saying what it holds.
