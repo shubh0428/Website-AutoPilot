@@ -22,18 +22,34 @@ const READ_STRUCTURE = `(() => {
   const clean = (s) => (s || "").replace(/\\s+/g, " ").trim();
 
   // A band is a top level child of main, or of body when a page has no main landmark.
-  const root = document.querySelector("main") || document.body;
-  const candidates = Array.from(root.children).filter((el) => {
+  //
+  // Modern sites wrap everything in one tall container, often several deep, so the first level
+  // usually holds a single child and nothing useful. Descending through those wrappers is what turns
+  // one enormous block into the bands a person would actually point at.
+  const substantial = (el) => {
     const r = el.getBoundingClientRect();
-    return r.height > 40 && clean(el.textContent).length + el.querySelectorAll("img, svg, video").length > 0;
-  });
+    return r.height > 40 && (clean(el.textContent).length > 0 || el.querySelectorAll("img, svg, video").length > 0);
+  };
+  let root = document.querySelector("main") || document.body;
+  let candidates = Array.from(root.children).filter(substantial);
+  let depth = 0;
+  while (candidates.length < 2 && depth < 6) {
+    const only = candidates[0] || Array.from(root.children)[0];
+    if (!only || !only.children || only.children.length === 0) break;
+    root = only;
+    candidates = Array.from(root.children).filter(substantial);
+    depth += 1;
+  }
 
-  // A page built as one long div gets split on its own headings instead.
+  // Still one block: split on the page's own headings, climbing from each heading to an ancestor big
+  // enough to be a band, so a band carries its pictures and not only its words.
   const bands = candidates.length >= 2 ? candidates : (() => {
     const out = [];
     for (const h of Array.from(root.querySelectorAll("h1, h2"))) {
-      const section = h.closest("section, article, div");
-      if (section && !out.includes(section)) out.push(section);
+      let el = h.parentElement;
+      while (el && el !== root && el.getBoundingClientRect().height < 240) el = el.parentElement;
+      const band = el && el !== root ? el : h.closest("section, article, div");
+      if (band && !out.includes(band) && !out.some((o) => o.contains(band))) out.push(band);
     }
     return out.length ? out : candidates;
   })();
