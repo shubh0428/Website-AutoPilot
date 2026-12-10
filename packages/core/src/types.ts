@@ -112,6 +112,7 @@ export type AgentName =
   | "Scribe"
   | "Polyglot"
   | "Sprinter"
+  | "Imagesmith"
   | "Lantern"
   | "Herald"
   | "Judge"

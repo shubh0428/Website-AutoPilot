@@ -17,7 +17,8 @@ import { loadVoiceHistory } from "./growth/voice";
 import { databaseConnectorFor } from "../ship/db-platform";
 import { NotConnectedError } from "../ship/platform";
 import { notifyApprovers } from "../ship/notify";
-import { optimiseImage } from "../ship/images";
+import { optimiseBuffer, optimiseImage } from "../ship/images";
+import { drawCover, imageKeyFor, type Cover, type CoverBrief } from "../ship/imagesmith";
 import { flag } from "../env";
 import type { ContentTableConfig } from "@autopilot/connectors";
 
@@ -187,7 +188,7 @@ export async function contentGraph(ctx: JobContext): Promise<Record<string, unkn
   await e.status("Scribe", "working", `Writing "${item.topic}"`);
   const [{ data: factRows }, { data: kit }] = await Promise.all([
     db.from("facts").select("key, value, confirmed").eq("site_id", site.id).eq("confirmed", true),
-    db.from("brand_kits").select("voice, banned_claims").eq("site_id", site.id).maybeSingle(),
+    db.from("brand_kits").select("voice, colors, banned_claims").eq("site_id", site.id).maybeSingle(),
   ]);
   const facts = (factRows ?? []) as Fact[];
   const brand = String(facts.find((f) => f.key === "brand_name")?.value ?? site.name);
@@ -203,16 +204,52 @@ export async function contentGraph(ctx: JobContext): Promise<Record<string, unkn
     ? table.urlPattern.replace("{slug}", post.slug)
     : `${site.url.replace(/\/$/, "")}/blog/${post.slug}`;
 
-  // 4. Sprinter (C04): optimise the lead image and store it as WebP with alt text.
+  // 4. Imagesmith draws the lead picture (C04), then Sprinter optimises it.
+  //
+  // A picture passed in is used as it stands: somebody chose it on purpose. Otherwise one is drawn
+  // from the client's own brand kit, and if they have given us no picture key the piece simply goes
+  // out without one.
   let image: { url: string; alt: string } | undefined;
-  if (input.image_url) {
+  const source = input.image_url;
+  let drawn: Cover | null = null;
+  if (!source) {
+    const key = await imageKeyFor(db, site.id);
+    if (key) {
+      await e.status("Imagesmith", "working", "Drawing a picture for the piece");
+      const result = await drawCover(
+        key,
+        {
+          title: post.title,
+          topic: item.topic,
+          voice: (kit?.voice ?? null) as CoverBrief["voice"],
+          colour: (kit?.colors ?? null) as CoverBrief["colour"],
+          brand,
+        },
+        ctx.signal,
+      );
+      drawn = result.ok ? result.cover : null;
+      await e.status(
+        "Imagesmith",
+        "idle",
+        result.ok
+          ? "Picture drawn"
+          : `Publishing without a picture because ${result.reason}`,
+        { payload: { phase: "done" } },
+      );
+    } else {
+      await e.status("Imagesmith", "idle", "No picture key for this site, publishing without one", {
+        payload: { phase: "done" },
+      });
+    }
+  }
+  if (source || drawn) {
     await e.status("Sprinter", "working", "Optimising the lead image");
-    const img = await optimiseImage(input.image_url, ctx.signal);
+    const img = source ? await optimiseImage(source, ctx.signal) : await optimiseBuffer(drawn!.png);
     const path = `${site.id}/blog/${post.slug}.webp`;
     await storage.put("assets", path, img.webp, "image/webp");
     image = {
-      url: (await storage.signedUrl("assets", path, 60 * 60 * 24 * 365)) ?? input.image_url,
-      alt: `${post.title}`,
+      url: (await storage.signedUrl("assets", path, 60 * 60 * 24 * 365)) ?? source ?? "",
+      alt: drawn?.alt ?? post.title,
     };
     await e.status(
       "Sprinter",

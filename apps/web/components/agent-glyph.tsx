@@ -104,6 +104,13 @@ const GLYPHS: Record<AgentName, React.ReactNode> = {
       <path d="M13 2.5L5 13h6l-1 8.5 8-10.5h-6z" />
     </>
   ),
+  Imagesmith: (
+    <>
+      <rect x="3" y="5" width="18" height="14" rx="2" />
+      <circle cx="8.5" cy="10" r="1.6" />
+      <path d="M3 16.5l4.5-4 3.5 3 4-5 6 6" />
+    </>
+  ),
   Lantern: (
     <>
       <circle cx="12" cy="12" r="4" />

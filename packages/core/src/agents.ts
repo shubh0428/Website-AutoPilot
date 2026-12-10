@@ -187,6 +187,14 @@ export const AGENTS: readonly AgentMeta[] = [
     tools: "Image resize and WebP or AVIF, lazy loading, video posters, Lighthouse",
   },
   {
+    name: "Imagesmith",
+    layer: "grow",
+    subtitle: "Pictures",
+    job: "Draws the lead picture for a piece of writing",
+    owns: [],
+    tools: "Image model, brand kit colours and voice, WebP conversion through Sprinter",
+  },
+  {
     name: "Lantern",
     layer: "fix",
     subtitle: "Readability",
