@@ -27,12 +27,22 @@ export class CostMeter {
 }
 
 /**
- * Which models have told us they will not take a thinking setting.
+ * The ways a model can be told not to think ahead of its answer, best first.
  *
- * Not a hard coded list of model names, because that list is wrong the day a model is swapped. The
- * API is asked, once per model per process, and the answer is remembered.
+ * Thinking is billed as output and counts against max_tokens, so a model left to think spends the
+ * whole budget on it and comes back with no text at all, which reads like a refusal. Each model
+ * takes a different one of these and rejects the others, and `null` means send nothing because some
+ * take none of them and do not think anyway.
  */
-const REFUSES_THINKING = new Set<string>();
+const QUIET: (("between_tools" | "disabled") | null)[] = ["between_tools", "disabled", null];
+
+/**
+ * Which setting each model turned out to accept.
+ *
+ * Worked out by asking, once per model per process, rather than written down here: a list of model
+ * names is wrong the day a model is swapped, and the swap is exactly when nobody is looking.
+ */
+const QUIET_FOR = new Map<string, (typeof QUIET)[number]>();
 
 const notSupported = (err: unknown): boolean =>
   err instanceof Anthropic.APIError &&
@@ -60,24 +70,26 @@ class AnthropicLLM implements LLM {
         : `${req.system}\n\n${UNTRUSTED_RULE}`,
       messages: [{ role: "user" as const, content: req.prompt }],
     };
-    // Some models think before answering unless told not to, and that thinking is billed as output
-    // and counts against max_tokens. Left on, a request for a page of markup spent its whole budget
-    // thinking and came back with a thinking block and no text at all, which looked for all the
-    // world like the model refusing the prompt. Models differ on how they are told: one takes
-    // "between_tools", another takes "disabled", and a third takes neither and does not think
-    // anyway. So the setting is offered and dropped if the model says it does not take it.
-    const send = (thinking: boolean) =>
-      this.client.messages.create(
-        thinking ? { ...body, thinking: { type: "between_tools" as const } } : body,
-        { signal },
-      );
+    const send = (quiet: (typeof QUIET)[number]) =>
+      this.client.messages.create(quiet ? { ...body, thinking: { type: quiet } } : body, { signal });
+
     let res;
-    try {
-      res = await send(!REFUSES_THINKING.has(this.model));
-    } catch (err) {
-      if (!notSupported(err)) throw err;
-      REFUSES_THINKING.add(this.model);
-      res = await send(false);
+    const known = QUIET_FOR.get(this.model);
+    if (known !== undefined) res = await send(known);
+    else {
+      // Work down the list until one is accepted, then remember it for the rest of this process.
+      let lastError: unknown;
+      for (const quiet of QUIET) {
+        try {
+          res = await send(quiet);
+          QUIET_FOR.set(this.model, quiet);
+          break;
+        } catch (err) {
+          lastError = err;
+          if (!notSupported(err)) throw err;
+        }
+      }
+      if (!res) throw lastError;
     }
     const text = res.content.map((c) => (c.type === "text" ? c.text : "")).join("");
     // An empty reply is always a fault worth naming, never an answer worth passing on.
