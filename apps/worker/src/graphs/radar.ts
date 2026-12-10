@@ -8,6 +8,10 @@ import { recordGoogleCheck } from "../ship/google-status";
 import { searchConnectorsFor } from "../ship/search";
 
 const DAY = 86_400_000;
+/** Search Console keeps sixteen months. Asking for more returns nothing, so this is the whole of it. */
+const MAX_HISTORY_DAYS = 480;
+/** Below this many stored rows a site has no usable history, whatever the dates say. */
+const BACKFILL_WHEN_FEWER_ROWS = 50;
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 /** Search Console finalises data with a delay of about 3 days. */
 export const GSC_LAG_DAYS = 3;
@@ -68,6 +72,64 @@ async function recordEvent(
     );
 }
 
+/**
+ * Turns Search Console's own reported positions into a daily ranking record.
+ *
+ * There is no rank tracker wired up, and a scraped position would be a guess at what Google shows
+ * somebody somewhere. Search Console reports the average position Google actually gave this site for
+ * each query, which is the same company's own answer and costs nothing. Recorded as coming from
+ * Search Console so nobody later mistakes it for a scraped result.
+ */
+export async function writeRanksFromSearchConsole(
+  db: JobContext["db"],
+  siteId: string,
+  since: string,
+): Promise<number> {
+  const { data: rows } = await db
+    .from("gsc_daily")
+    .select("date, query, page, position, impressions")
+    .eq("site_id", siteId)
+    .gte("date", since)
+    .not("query", "is", null)
+    .limit(50_000);
+
+  // One row per word per day: the page Google showed most often for it, and the position it gave.
+  const best = new Map<string, { date: string; keyword: string; url: string; position: number; impressions: number }>();
+  for (const r of rows ?? []) {
+    const keyword = String(r.query ?? "").trim();
+    if (!keyword) continue;
+    const key = `${r.date}|${keyword}`;
+    const impressions = Number(r.impressions ?? 0);
+    const current = best.get(key);
+    if (!current || impressions > current.impressions)
+      best.set(key, {
+        date: String(r.date),
+        keyword,
+        url: String(r.page ?? ""),
+        position: Math.round(Number(r.position ?? 0)),
+        impressions,
+      });
+  }
+
+  const ranks = [...best.values()].map((b) => ({
+    site_id: siteId,
+    keyword: b.keyword,
+    engine: "google",
+    location: "",
+    position: b.position,
+    url: b.url,
+    date: b.date,
+  }));
+
+  for (let i = 0; i < ranks.length; i += 500) {
+    const { error } = await db
+      .from("rank_daily")
+      .upsert(ranks.slice(i, i + 500), { onConflict: "site_id,keyword,engine,location,date" });
+    if (error) throw new Error(`could not record daily positions: ${error.message}`);
+  }
+  return ranks.length;
+}
+
 export async function radarGraph(ctx: JobContext): Promise<Record<string, unknown>> {
   const e = ctx.emitter;
   if (!ctx.site || !e) throw new Error("radar needs a site");
@@ -86,9 +148,46 @@ async function radarSteps(ctx: JobContext): Promise<Record<string, unknown>> {
   }
   const date = iso(new Date(Date.now() - GSC_LAG_DAYS * DAY));
   const done: string[] = [];
+
+  // A site with almost no history has never had this job run, so pulling yesterday alone leaves the
+  // dashboard with one day and nothing to compare against. Search Console keeps sixteen months, so
+  // the first run takes all of it. Asked for explicitly with {"backfill": true} as well.
+  const input = (ctx.msg.input ?? {}) as { backfill?: boolean; backfillDays?: number };
+  const { count: historyRows } = await db
+    .from("gsc_daily")
+    .select("id", { count: "exact", head: true })
+    .eq("site_id", site.id);
+  const needsBackfill = input.backfill === true || (historyRows ?? 0) < BACKFILL_WHEN_FEWER_ROWS;
+  const gscConnector = connectors.find((c): c is GscConnector => c instanceof GscConnector);
+  let backfilled = 0;
+
+  if (needsBackfill && gscConnector) {
+    const days = Math.min(input.backfillDays ?? MAX_HISTORY_DAYS, MAX_HISTORY_DAYS);
+    const from = iso(new Date(Date.now() - days * DAY));
+    await e.status(
+      "Radar",
+      "working",
+      `Reading your whole search history, ${from} to ${date}. This happens once.`,
+    );
+    try {
+      backfilled = await gscConnector.pullRange(site.id, from, date);
+      done.push("gsc");
+      await recordGoogleCheck(db, site.id, "gsc", { ok: true });
+      const ranksWritten = await writeRanksFromSearchConsole(db, site.id, from);
+      await e.emit(
+        "Radar",
+        "finding",
+        `I read your search history back to ${from}: ${backfilled} rows, and ${ranksWritten} daily positions for the words you show up for.`,
+      );
+    } catch (err) {
+      await e.emit("Radar", "error", `Could not read your search history: ${(err as Error).message}`);
+    }
+  }
   const email =
     parseServiceAccount(process.env.GOOGLE_SERVICE_ACCOUNT_JSON)?.client_email ?? "our service account";
   for (const c of pulls) {
+    // The backfill already covered Search Console, right up to the same day.
+    if (backfilled > 0 && c.kind === "gsc") continue;
     await e.status("Radar", "working", `Pulling ${c.kind.toUpperCase()} data for ${date}`);
     // The first good pull confirms a card the owner set up in onboarding; a failed one says what is missing.
     const google = c.kind === "gsc" || c.kind === "ga4" ? c.kind : null;

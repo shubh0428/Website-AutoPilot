@@ -59,6 +59,47 @@ export class GscConnector implements SearchConnector {
     return `https://www.googleapis.com/webmasters/v3/sites/${encodeURIComponent(this.property)}`;
   }
 
+  /**
+   * Pulls every day between two dates in one pass.
+   *
+   * Search Console keeps sixteen months of history and will return it all, but only if the date is
+   * asked for as a dimension. Asking for one day at a time, which is what pullDaily does, means a
+   * site that has never had the daily job run has no history at all: there is nothing to backfill
+   * from because nothing was ever stored.
+   */
+  async pullRange(siteId: string, startDate: string, endDate: string): Promise<number> {
+    const rows: GscRow[] = [];
+    for (let startRow = 0; startRow < 100_000; startRow += 5000) {
+      const j = await this.auth.call<{
+        rows?: { keys: string[]; clicks: number; impressions: number; ctr: number; position: number }[];
+      }>(GSC_SCOPE, "POST", `${this.base()}/searchAnalytics/query`, {
+        startDate,
+        endDate,
+        dimensions: ["date", "page", "query", "country", "device"],
+        rowLimit: 5000,
+        startRow,
+        dataState: "final",
+      });
+      for (const r of j.rows ?? []) {
+        const [date = "", page = "", query = "", country = "", device = ""] = r.keys;
+        rows.push({
+          date,
+          page,
+          query,
+          country,
+          device,
+          clicks: r.clicks,
+          impressions: r.impressions,
+          ctr: r.ctr,
+          position: r.position,
+        });
+      }
+      if ((j.rows?.length ?? 0) < 5000) break;
+    }
+    await this.sink.gscRows(siteId, rows);
+    return rows.length;
+  }
+
   async pullDaily(siteId: string, date: string): Promise<void> {
     const rows: GscRow[] = [];
     for (let startRow = 0; startRow < 25_000; startRow += 5000) {
