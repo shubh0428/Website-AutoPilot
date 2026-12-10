@@ -186,8 +186,8 @@ export const CHECKLIST: readonly ChecklistItem[] = [
     title: "Bing",
     group: "measure",
     need: "Recommended",
-    why: "Bing and Copilot visibility, plus instant indexing pings.",
-    unlocks: "IndexNow pings by Cartographer, Bing rankings by Radar",
+    why: "How you are doing on Bing and in Copilot answers.",
+    unlocks: "Bing rankings by Radar",
     steps: [
       "Open Bing Webmaster Tools and import your site from Search Console, or add it by hand.",
       "Add our email as a user under Settings, then User management.",
