@@ -242,15 +242,10 @@ async function radarSteps(ctx: JobContext): Promise<Record<string, unknown>> {
       .gte("date", since)
       .limit(50_000);
     const lastWeek = (rows ?? []).filter((r) => new Date(r.date).getTime() > end.getTime() - 7 * DAY);
-    const avg = averagePosition(
-      lastWeek.map((r) => ({
-        impressions: r.impressions,
-        position: r.position === null ? null : Number(r.position),
-      })),
-    );
-    await db
-      .from("scores_daily")
-      .upsert({ site_id: site.id, date: iso(new Date()), avg_position: avg }, { onConflict: "site_id,date" });
+    // A seven day rolling average used to be written onto today's row. It is not today's position,
+    // and today's row has no impressions of its own to weigh it against, so the daily series ended
+    // up carrying a figure like 18.7 on a day the site was never shown. Each day now keeps the
+    // figure Google reports for that day, and the windows are worked out when they are read.
 
     // T06
     for (const d of clickDrops(rows ?? [], end)) {

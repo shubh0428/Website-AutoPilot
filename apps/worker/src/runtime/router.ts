@@ -6,6 +6,7 @@ import { fullScanGraph } from "../graphs/full-scan";
 import { fixGraph } from "../graphs/fix";
 import { publishGraph, rollbackGraph, watchGraph } from "../graphs/ship";
 import { radarGraph } from "../graphs/radar";
+import { snapshotGraph } from "../graphs/snapshot";
 import { oracleGraph } from "../graphs/oracle";
 import { contentGraph } from "../graphs/content";
 import { deliverGraph } from "../graphs/deliver";
@@ -28,6 +29,7 @@ const handlers: Partial<Record<JobType, JobHandler>> = {
   watch: watchGraph,
   rollback: rollbackGraph,
   radar: radarGraph,
+  snapshot: snapshotGraph,
   oracle_panel: oracleGraph,
   content: contentGraph,
   deliver: deliverGraph,
