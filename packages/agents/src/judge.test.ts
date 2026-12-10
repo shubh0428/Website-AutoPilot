@@ -90,32 +90,33 @@ describe("preview noindex header", () => {
 });
 
 describe("a preview is judged on the page, not on the address it is served from", () => {
-  const page = (url: string, canonical: string): CrawlPage =>
-    ({
-      url,
-      status: 200,
-      raw: {
-        canonical,
-        title: "Roof surveys | Northgate",
-        metaRobots: "",
-        headers: {},
-        wordCount: 500,
-        h1: ["Roof surveys"],
-        html: "<html></html>",
-      },
-      bots: {},
-    }) as unknown as CrawlPage;
+  // healthyHtml carries a canonical pointing at the real site, which is exactly what a preview
+  // deployment serves: the right markup, from a throwaway address.
+  const live = makePage({ url: URL, raw: healthyHtml(), rendered: healthyHtml() });
+  const preview = makePage({
+    url: "https://cornelian-abc123.vercel.app/",
+    raw: healthyHtml(),
+    rendered: healthyHtml(),
+  });
 
   it("does not count a preview's canonical as pointing at another website", async () => {
-    const live = page("https://northgate.example/", "https://northgate.example/");
-    const preview = page("https://abc123.vercel.app/", "https://northgate.example/");
-    const report = await judge({
-      siteUrl: "https://northgate.example",
-      pairs: [{ path: "/", before: live, after: preview }],
-      facts: [],
-    } as never);
+    const report = await judge({ siteUrl: URL, pairs: [{ path: "/", before: live, after: preview }] });
     const check = report.checks.find((c) => c.name === "No new serious problems")!;
-    expect(check.after, "the preview address must not add a problem of its own").toBe(check.before);
+    expect(check.after, "the address a preview is served from must not add a problem of its own").toBe(
+      check.before,
+    );
     expect(check.passed).toBe(true);
+  });
+
+  it("still counts a canonical that really does point at somebody else's site", async () => {
+    // Replaced rather than added: a second canonical is ignored, so appending one would prove nothing.
+    const html = healthyHtml().replace(
+      /<link rel="canonical"[^>]*>/,
+      `<link rel="canonical" href="https://someone-else.example/">`,
+    );
+    const elsewhere = makePage({ url: URL, raw: html, rendered: html });
+    const report = await judge({ siteUrl: URL, pairs: [{ path: "/", before: live, after: elsewhere }] });
+    const check = report.checks.find((c) => c.name === "No new serious problems")!;
+    expect(check.after).toBeGreaterThan(Number(check.before));
   });
 });
