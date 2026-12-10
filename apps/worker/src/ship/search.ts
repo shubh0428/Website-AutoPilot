@@ -231,7 +231,10 @@ export async function searchConnectorsFor(ctx: JobContext): Promise<SiteSearch> 
     const { data: secret } = await db.rpc("read_secret", { _id: bing.vault_secret_id });
     if (typeof secret === "string" && secret) bingKey = secret;
   }
-  const key = process.env.INDEXNOW_KEY;
+  // This site's own key, because the text file that proves the key has to sit at this site's root.
+  // One key shared across clients would let any client's file vouch for another client's pages.
+  const { data: keyRow } = await db.from("sites").select("indexnow_key").eq("id", site.id).maybeSingle();
+  const key = (keyRow?.indexnow_key as string | null) ?? process.env.INDEXNOW_KEY;
   if (key)
     out.push(loggedSearch(new IndexNowConnector(host, key, sink, searchFetch, bingKey, site.url), mock));
   else missing.push("IndexNow");
