@@ -9,6 +9,14 @@ export interface AssistantAnswer {
   citedUrls: string[];
   model: string;
   isMock: boolean;
+  /**
+   * What the question cost, when the assistant tells us.
+   *
+   * Asking an assistant costs money like any other model call, and a run that reports nothing is
+   * read as a run that cost nothing. Not every assistant reports usage, so this stays optional, but
+   * where it is reported it must be counted.
+   */
+  usage?: { tokensIn: number; tokensOut: number };
 }
 
 export interface Assistant {
@@ -152,6 +160,12 @@ export class AnthropicAssistant implements Assistant {
         citations?: { url?: string }[];
         content?: { url?: string }[];
       }[];
+      usage?: {
+        input_tokens?: number;
+        output_tokens?: number;
+        cache_creation_input_tokens?: number;
+        cache_read_input_tokens?: number;
+      };
     }>(
       this.f,
       "https://api.anthropic.com/v1/messages",
@@ -172,7 +186,19 @@ export class AnthropicAssistant implements Assistant {
       ...(b.citations ?? []).map((c) => c.url),
       ...(b.type === "web_search_tool_result" ? (b.content ?? []).map((c) => c.url) : []),
     ]);
-    return { text, citedUrls: uniq([...cited, ...urlsIn(text)]), model: this.model, isMock: false };
+    return {
+      text,
+      citedUrls: uniq([...cited, ...urlsIn(text)]),
+      model: this.model,
+      isMock: false,
+      usage: {
+        tokensIn:
+          (j.usage?.input_tokens ?? 0) +
+          (j.usage?.cache_creation_input_tokens ?? 0) +
+          (j.usage?.cache_read_input_tokens ?? 0),
+        tokensOut: j.usage?.output_tokens ?? 0,
+      },
+    };
   }
 }
 

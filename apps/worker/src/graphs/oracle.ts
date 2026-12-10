@@ -2,6 +2,7 @@
 // connected assistant several times, Rival maps the cited sources, Strategist turns every missed answer
 // into a ticket with a reason, and the AI scores are saved. Sample answers (no keys) are never ticketed or scored.
 import type { Fact } from "@autopilot/core";
+import { priceOf } from "../runtime/llm";
 import { aiShareOfVoice, citationShare } from "@autopilot/core";
 import { analyseAnswer, buildPanel, missReason, type BrandProfile } from "@autopilot/agents";
 import { MockAssistant, assistantsFrom, type Assistant, type Fetch } from "@autopilot/connectors";
@@ -136,6 +137,17 @@ export async function oracleGraph(ctx: JobContext): Promise<Record<string, unkno
     await mapLimit(jobs, 3, async ({ p, a, run }): Promise<Row | null> => {
       try {
         const ans = await a.ask(p.text, { signal });
+        // Asking an assistant is a model call like any other. Left uncounted, the whole job reports
+        // nothing spent, and a job that spends real money while reporting zero is worse than one
+        // that reports a number nobody likes.
+        if (ans.usage)
+          ctx.meter.add({
+            text: ans.text,
+            model: ans.model,
+            tokensIn: ans.usage.tokensIn,
+            tokensOut: ans.usage.tokensOut,
+            costUsd: priceOf(ans.model, ans.usage.tokensIn, ans.usage.tokensOut),
+          });
         const an = analyseAnswer(ans, profile, facts);
         done++;
         if (done % 5 === 0)
