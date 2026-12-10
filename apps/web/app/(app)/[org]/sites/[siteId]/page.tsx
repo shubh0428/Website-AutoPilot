@@ -28,6 +28,16 @@ const SCORE_COLUMNS = `date, is_baseline, ${SCORES.map((s) => s.key).join(", ")}
 
 type ScoreRow = { date: string; is_baseline: boolean } & Record<ScoreKey, number | string | null>;
 
+/** Where a site ranks now against where it started, each end averaged over a four week window. */
+type PositionSummary = {
+  recent_position: number | string | null;
+  recent_impressions: number | null;
+  baseline_position: number | string | null;
+  baseline_impressions: number | null;
+  baseline_from: string | null;
+  baseline_to: string | null;
+};
+
 const num = (v: number | string | null | undefined): number | null =>
   v === null || v === undefined || v === "" ? null : Number(v);
 
@@ -62,6 +72,7 @@ export default async function SiteHome({ params }: { params: Promise<{ org: stri
     { count: foundThisWeek },
     { count: liveThisWeek },
     { count: rollbacksThisWeek },
+    { data: positionRows },
     issues,
   ] = await Promise.all([
     requireSite(org, siteId),
@@ -84,19 +95,30 @@ export default async function SiteHome({ params }: { params: Promise<{ org: stri
     sb.from("issues").select("id", count).eq("site_id", siteId).gte("first_seen_at", weekAgo),
     sb.from("fixes").select("id", count).eq("site_id", siteId).gte("live_at", weekAgo),
     sb.from("rollbacks").select("id", count).eq("site_id", siteId).gte("created_at", weekAgo),
+    sb.from("search_position_summary").select("*").eq("site_id", siteId).limit(1),
     loadIssues(sb, siteId),
   ]);
 
   const rows = (series ?? []) as unknown as ScoreRow[];
   const latest = ((latestRows ?? []) as unknown as ScoreRow[])[0] ?? null;
   const base = ((baselineRows ?? []) as unknown as ScoreRow[])[0] ?? null;
+  const position = ((positionRows ?? []) as unknown as PositionSummary[])[0] ?? null;
 
   const tile = (meta: ScoreMeta): ScoreTileData => {
     let value = num(latest?.[meta.key]);
     // Fact Consistency is the live count of open conflicts once Ledger has something to compare.
     if (meta.key === "fact_conflicts" && (value !== null || (factCount ?? 0) > 0 || (openConflicts ?? 0) > 0))
       value = openConflicts ?? 0;
-    const baseValue = num(base?.[meta.key]);
+    let baseValue = num(base?.[meta.key]);
+    let baseDate = base?.date ?? null;
+    // A ranking is an average over impressions, so one day on a small site is noise: this site had
+    // days carrying three impressions. Both ends come from four week windows instead, averaged the
+    // way Google averages them, and the window dates are what the tile names as the starting point.
+    if (meta.key === "avg_position" && position) {
+      value = num(position.recent_position) ?? value;
+      baseValue = num(position.baseline_position);
+      baseDate = position.baseline_from;
+    }
     return {
       meta,
       value,
@@ -104,7 +126,7 @@ export default async function SiteHome({ params }: { params: Promise<{ org: stri
         const v = num(r[meta.key]);
         return v === null ? [] : [{ date: r.date, value: v }];
       }),
-      baseline: base && baseValue !== null ? { value: baseValue, date: base.date } : null,
+      baseline: baseDate && baseValue !== null ? { value: baseValue, date: baseDate } : null,
       atBaseline:
         !!base && latest?.date === base.date && (meta.key !== "fact_conflicts" || value === baseValue),
       verified: !ESTIMATED[meta.key],
