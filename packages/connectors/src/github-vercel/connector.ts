@@ -204,7 +204,30 @@ export class GitHubVercelConnector implements SiteConnector {
     if (!live.previousDeploymentId)
       throw new Error("There is no earlier production deployment to roll back to");
     await this.cfg.vercel.rollback(this.cfg.vercelProjectId, live.previousDeploymentId);
-    // Production is restored instantly; a revert pull request brings main back in line (merged by the usual rules).
-    await this.cfg.github.revert(this.cfg.repo, live.pr);
+    // Production is restored first and that is the part that matters. The revert pull request only
+    // brings the main branch back in line, so if it cannot be opened the site is still safe and
+    // saying "rollback failed" would be false: it would send somebody to fix a site that is fine
+    // while the branch, which is the actual problem, goes unmentioned.
+    try {
+      await this.cfg.github.revert(this.cfg.repo, live.pr);
+    } catch (err) {
+      throw new RevertBranchError(
+        `The live site is back on the version from before the change. The branch was not put back, so the next deploy would bring the change again: ${(err as Error).message}`,
+      );
+    }
+  }
+}
+
+/**
+ * The live site was restored but the branch was not.
+ *
+ * Separate from an ordinary failure because the two need different handling: nobody has to rush to
+ * the site, and somebody does have to tidy the branch before the next deploy puts it all back.
+ */
+export class RevertBranchError extends Error {
+  readonly siteIsSafe = true;
+  constructor(message: string) {
+    super(message);
+    this.name = "RevertBranchError";
   }
 }

@@ -1,6 +1,6 @@
 // publish, watch and rollback (spec section 10 steps 8 to 12, section 22 watch graph).
 import type { Site, SiteConnector } from "@autopilot/core";
-import { MergeBlockedError, type LiveRef } from "@autopilot/connectors";
+import { MergeBlockedError, RevertBranchError, type LiveRef } from "@autopilot/connectors";
 import type { JobContext } from "../runtime/context";
 import type { Emitter } from "../runtime/emitter";
 import { ToolLog, withToolLog } from "../runtime/tool-log";
@@ -255,7 +255,16 @@ async function rollbackFix(
   const { db, site, emitter: e } = ctx;
   const platform = await resolveConnector(ctx, fix);
   await e!.status("Sentinel", "working", `Rolling back: ${fix.title_plain}`);
-  await platform.connector.rollback(fix.live_ref!);
+  // The site being safe is the whole point, so a branch that was not tidied is reported and the
+  // rollback still counts as done. Treating it as a failure would leave the fix marked live when
+  // production no longer serves it, which is the one state nobody could reason about.
+  let branchWarning: string | null = null;
+  try {
+    await platform.connector.rollback(fix.live_ref!);
+  } catch (err) {
+    if (!(err instanceof RevertBranchError)) throw err;
+    branchWarning = err.message;
+  }
   const previous =
     fix.mode === "database" ? null : (JSON.parse(fix.live_ref!) as LiveRef).previousDeploymentId;
   const { data: dep } = await db
@@ -284,6 +293,7 @@ async function rollbackFix(
     target: fix.id,
     reason,
   });
+  if (branchWarning) await e!.emit("Sentinel", "error", branchWarning);
   await e!.emit("Sentinel", "rolled_back", `Rolled back "${fix.title_plain}": ${reason}`, {
     state: "idle",
     payload: { fix_id: fix.id },
