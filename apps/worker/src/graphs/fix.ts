@@ -131,12 +131,39 @@ export async function fixGraph(ctx: JobContext): Promise<Record<string, unknown>
         .sort((a, b) => comparePriority(a.p, b.p));
       const issue = ranked[0]?.i ?? null;
       if (!issue) {
+        // "Nothing to fix" was said even when the problem is real and still open, which reads as a
+        // clean bill of health. The three reasons are different and only one of them is good news,
+        // so each is said plainly and only the first is an idle run.
+        const asked = ((data ?? []) as IssueRow[]).filter((i) => !input.issue_id || i.id === input.issue_id);
+        const noFixer = asked.filter((i) => !FIXERS[i.rule_id]);
+        const waiting = asked.filter((i) => FIXERS[i.rule_id] && blockedRules.has(i.rule_id));
+        if (noFixer.length) {
+          const rules = [...new Set(noFixer.map((i) => i.rule_id))];
+          await e.status(
+            "Strategist",
+            "blocked",
+            input.issue_id
+              ? "This problem has no fix written for it yet, so it stays open until one is built"
+              : `${noFixer.length} open problems have no fix written for them yet, so they stay open until one is built`,
+            { blockedBy: "no_fixer", payload: { rules } },
+          );
+          return { issue: null, outcome: "no_fixer" };
+        }
+        if (waiting.length) {
+          await e.status(
+            "Strategist",
+            "blocked",
+            "The fix for this needs the coding agent, which is not built yet",
+            { blockedBy: "coding_agent", payload: { rules: [...new Set(waiting.map((i) => i.rule_id))] } },
+          );
+          return { issue: null, outcome: "needs_coding_agent" };
+        }
         await e.status(
           "Strategist",
           "idle",
           input.issue_id
-            ? "That problem has no automatic fix yet"
-            : "No open problem has an automatic fix right now",
+            ? "That problem is already handled, so there is nothing to do"
+            : "No open problem needs a fix right now",
         );
         return { issue: null, outcome: "nothing_to_fix" };
       }

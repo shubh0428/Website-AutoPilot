@@ -31,6 +31,49 @@ export function sourceKind(domain: string, clientDomain: string, competitorDomai
   return "other";
 }
 
+/** Which connection row holds the key for which assistant. */
+const ASSISTANT_CONNECTIONS: Record<string, string> = {
+  ai_openai: "OPENAI_API_KEY",
+  ai_anthropic: "ANTHROPIC_API_KEY",
+  ai_gemini: "GEMINI_API_KEY",
+  ai_perplexity: "PERPLEXITY_API_KEY",
+};
+
+/**
+ * The assistant keys this site has given us, read from the vault.
+ *
+ * Read fresh on every run rather than held, so a key the owner removes stops being used straight
+ * away instead of carrying on until the worker restarts.
+ */
+async function siteAssistantKeys(
+  db: JobContext["db"],
+  siteId: string,
+): Promise<Record<string, string>> {
+  const { data: rows } = await db
+    .from("connections")
+    .select("type, vault_secret_id, meta")
+    .eq("site_id", siteId)
+    .in("type", [...Object.keys(ASSISTANT_CONNECTIONS), "serp"]);
+  const out: Record<string, string> = {};
+  for (const row of rows ?? []) {
+    if (!row.vault_secret_id) continue;
+    const { data: secret } = await db.rpc("read_secret", { _id: row.vault_secret_id });
+    if (typeof secret !== "string" || secret.length < 8) continue;
+    if (row.type === "serp") {
+      // One row holds both halves, because a login without its password is no use on its own.
+      const login = (row.meta as { login?: string } | null)?.login;
+      if (login) {
+        out.SERP_API_LOGIN = login;
+        out.SERP_API_PASSWORD = secret;
+      }
+      continue;
+    }
+    const name = ASSISTANT_CONNECTIONS[row.type];
+    if (name) out[name] = secret;
+  }
+  return out;
+}
+
 export async function oracleGraph(ctx: JobContext): Promise<Record<string, unknown>> {
   const { db, site, emitter: e, signal } = ctx;
   if (!site || !e) throw new Error("oracle needs a site");
@@ -50,8 +93,12 @@ export async function oracleGraph(ctx: JobContext): Promise<Record<string, unkno
     competitors: (comps ?? []).map((c) => ({ name: c.name, domain: c.domain })),
   };
 
-  // Assistants: real APIs first; the mock only when asked for (ORACLE_MOCK=1).
-  let assistants: Assistant[] = assistantsFrom(process.env, fetchImpl);
+  // Assistants: this site's own keys first, then any shared ones, then the mock only when asked for
+  // (ORACLE_MOCK=1).
+  //
+  // A client's own key matters beyond tidiness: it is their bill, their rate limit and their account
+  // to revoke, and a shared key means none of those are theirs.
+  let assistants: Assistant[] = assistantsFrom({ ...process.env, ...(await siteAssistantKeys(db, site.id)) }, fetchImpl);
   if (!assistants.length && flag("ORACLE_MOCK")) {
     const sample = { brand, competitors: profile.competitors.map((c) => c.name), brandUrl: site.url };
     assistants = (["openai", "anthropic", "perplexity"] as const).map((k) => new MockAssistant(k, sample));

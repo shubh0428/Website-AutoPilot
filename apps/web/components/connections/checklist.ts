@@ -23,7 +23,9 @@ export type ChecklistKey =
   | "dns"
   | "brand_kit"
   | "approver"
-  | "competitors";
+  | "competitors"
+  | "ai_assistants"
+  | "serp";
 
 export type ChecklistGroup = "start" | "change" | "measure";
 
@@ -256,8 +258,39 @@ export const CHECKLIST: readonly ChecklistItem[] = [
     comingNext: true,
   },
   {
-    key: "competitors",
+    key: "ai_assistants",
     n: 14,
+    title: "AI assistant keys",
+    group: "measure",
+    need: "One at least",
+    why: "What ChatGPT, Claude, Gemini and Perplexity say when a buyer asks about you.",
+    unlocks: "AI answer tracking by Oracle, and the share of voice and citation scores",
+    steps: [
+      "Paste a key for any assistant you want us to ask. One is enough to start.",
+      "Each is your own account, so you see the bill and can revoke it whenever you like.",
+      "Without any key, Oracle cannot ask anything and the two AI scores stay empty.",
+    ],
+    types: ["ai_openai", "ai_anthropic", "ai_gemini", "ai_perplexity"],
+    comingNext: false,
+  },
+  {
+    key: "serp",
+    n: 15,
+    title: "Search results data",
+    group: "measure",
+    need: "Optional",
+    why: "Where you sit in Google results, and what Google's own AI answer says.",
+    unlocks: "Google AI Overviews in Oracle, mentions found by Herald, daily rank tracking",
+    steps: [
+      "Create a DataForSEO account and paste the login and password it gives you.",
+      "Without it, rankings come from Search Console's own average position instead, which is free but is not a live search result.",
+    ],
+    types: ["serp"],
+    comingNext: false,
+  },
+  {
+    key: "competitors",
+    n: 16,
     title: "Competitors",
     group: "start",
     need: "Optional",

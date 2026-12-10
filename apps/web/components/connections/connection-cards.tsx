@@ -15,6 +15,30 @@ import {
   type ChecklistKey,
   type ConnectionStatus,
 } from "./checklist";
+import { KeyForm } from "@/components/onboarding/key-cards";
+import { KEY_FORMS } from "@/components/onboarding/key-fields";
+import type { KeyKind } from "@/components/onboarding/types";
+import type { KeyContext } from "@/components/onboarding/key-cards";
+
+/**
+ * Cards that take a key straight here, rather than sending somebody back through onboarding.
+ *
+ * A key is the one thing a client adds after they are set up, usually months later when they decide
+ * they want their own assistant account, and making them walk the whole wizard again for one field
+ * is the sort of thing that means it never gets done.
+ */
+const KEY_CARDS: Partial<Record<ChecklistKey, KeyKind[]>> = {
+  ai_assistants: ["ai_openai", "ai_anthropic", "ai_gemini", "ai_perplexity"],
+  serp: ["serp"],
+};
+
+const KEY_TITLE: Record<string, string> = {
+  ai_openai: "ChatGPT, from OpenAI",
+  ai_anthropic: "Claude, from Anthropic",
+  ai_gemini: "Gemini, from Google",
+  ai_perplexity: "Perplexity",
+  serp: "DataForSEO",
+};
 
 export interface KeyState {
   status: ConnectionStatus;
@@ -28,10 +52,12 @@ export function ConnectionCards({
   states,
   factsHref,
   approvalsHref,
+  keyCtx,
 }: {
   states: Record<ChecklistKey, KeyState>;
   factsHref: string;
   approvalsHref: string;
+  keyCtx: KeyContext;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -102,6 +128,8 @@ export function ConnectionCards({
             state={states[open.key]}
             factsHref={factsHref}
             approvalsHref={approvalsHref}
+            keyCtx={keyCtx}
+            onSaved={() => router.refresh()}
           />
         ) : null}
       </Drawer>
@@ -180,11 +208,15 @@ function KeyDetail({
   state,
   factsHref,
   approvalsHref,
+  keyCtx,
+  onSaved,
 }: {
   item: ChecklistItem;
   state: KeyState;
   factsHref: string;
   approvalsHref: string;
+  keyCtx: KeyContext;
+  onSaved: () => void;
 }) {
   return (
     <div className="flex flex-col gap-5 text-[14px]">
@@ -229,6 +261,19 @@ function KeyDetail({
         >
           Open Approvals
         </Link>
+      ) : null}
+      {KEY_CARDS[item.key] ? (
+        <section aria-labelledby="keys-h" className="flex flex-col gap-5">
+          <h3 id="keys-h" className="text-[14px] font-semibold">
+            Paste a key
+          </h3>
+          {KEY_CARDS[item.key]!.map((kind) => (
+            <div key={kind} className="rounded-[8px] border border-line p-4">
+              <p className="mb-3 text-[13px] font-medium">{KEY_TITLE[kind]}</p>
+              <KeyForm kind={kind} spec={KEY_FORMS[kind]} ctx={keyCtx} onDone={onSaved} />
+            </div>
+          ))}
+        </section>
       ) : null}
       {item.comingNext && state.status !== "connected" ? (
         <p className="rounded-[8px] border border-line bg-surface-2 p-3 text-[13px]">

@@ -280,7 +280,7 @@ function useSubmit(onDone: () => void) {
 const formValues = (form: HTMLFormElement) =>
   Object.fromEntries([...new FormData(form).entries()].map(([k, v]) => [k, typeof v === "string" ? v : ""]));
 
-function KeyForm({
+export function KeyForm({
   kind,
   spec,
   ctx,

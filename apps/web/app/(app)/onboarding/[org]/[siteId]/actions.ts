@@ -261,6 +261,42 @@ const KEY_SPECS: Record<KeyKind, KeySpec> = {
     secret: "token",
     meta: (v) => strip(v, "token"),
   },
+  // One shape for every assistant: a single key, kept in the vault, with the last four characters
+  // left in the open so an owner can tell which key they pasted without us showing the key.
+  ai_openai: {
+    type: "ai_openai",
+    schema: z.object({ api_key: req("Paste the OpenAI API key.") }),
+    secret: "api_key",
+    meta: (v) => ({ last4: String(v.api_key).slice(-4) }),
+  },
+  ai_anthropic: {
+    type: "ai_anthropic",
+    schema: z.object({ api_key: req("Paste the Anthropic API key.") }),
+    secret: "api_key",
+    meta: (v) => ({ last4: String(v.api_key).slice(-4) }),
+  },
+  ai_gemini: {
+    type: "ai_gemini",
+    schema: z.object({ api_key: req("Paste the Gemini API key.") }),
+    secret: "api_key",
+    meta: (v) => ({ last4: String(v.api_key).slice(-4) }),
+  },
+  ai_perplexity: {
+    type: "ai_perplexity",
+    schema: z.object({ api_key: req("Paste the Perplexity API key.") }),
+    secret: "api_key",
+    meta: (v) => ({ last4: String(v.api_key).slice(-4) }),
+  },
+  serp: {
+    type: "serp",
+    schema: z.object({
+      login: req("Add the DataForSEO login."),
+      password: req("Paste the DataForSEO password."),
+    }),
+    secret: "password",
+    // The login is not a secret and is needed beside the password, so it stays readable.
+    meta: (v) => ({ login: String(v.login) }),
+  },
   bing: {
     type: "bing",
     schema: z.object({ api_key: req("Paste the Bing Webmaster API key.") }),

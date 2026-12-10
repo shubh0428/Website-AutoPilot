@@ -5,7 +5,20 @@ export type ConnStatus = "not_connected" | "connecting" | "connected" | "needs_a
 
 /** Keys stored in Vault through a token or password form. */
 export type KeyKind =
-  "vercel" | "wordpress" | "shopify" | "webflow" | "sanity" | "contentful" | "strapi" | "bing" | "edge";
+  | "vercel"
+  | "wordpress"
+  | "shopify"
+  | "webflow"
+  | "sanity"
+  | "contentful"
+  | "strapi"
+  | "bing"
+  | "edge"
+  | "ai_openai"
+  | "ai_anthropic"
+  | "ai_gemini"
+  | "ai_perplexity"
+  | "serp";
 
 /** Access the client grants to our Google service account, then confirms with "I added it". */
 export type MarkKind = "gsc" | "ga4" | "gbp";

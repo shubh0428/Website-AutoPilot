@@ -181,7 +181,26 @@ export default async function ConnectionsPage({
         )}
       </section>
 
-      <ConnectionCards states={states} factsHref={`${base}/facts`} approvalsHref={`${base}/approvals`} />
+      <ConnectionCards
+        states={states}
+        factsHref={`${base}/facts`}
+        approvalsHref={`${base}/approvals`}
+        keyCtx={{
+          org,
+          siteId,
+          siteUrl: ctx.site.url,
+          domain: ctx.site.domain,
+          canEdit: ctx.role === "owner" || ctx.role === "admin",
+          githubAppReady: false,
+          serviceEmail: null,
+          // Only settings that are not secret, so a saved key shows as its last four characters and
+          // never as itself.
+          meta: Object.fromEntries(rows.map((r) => [r.type, (r.meta ?? {}) as Record<string, unknown>])),
+          cmsDefault: "wordpress",
+          savedMap: [],
+          notice: null,
+        }}
+      />
     </div>
   );
 }

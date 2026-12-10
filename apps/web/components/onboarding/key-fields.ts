@@ -125,6 +125,44 @@ export const KEY_FORMS: Record<KeyKind, KeyFormSpec> = {
       ...HEADLESS_EXTRA,
     ],
   },
+  ai_openai: {
+    how: [
+      "Open platform.openai.com, then API keys, and create a key.",
+      "It stays your account, so you see what it costs and can revoke it whenever you like.",
+    ],
+    fields: [{ name: "api_key", label: "OpenAI API key", secret: true }],
+  },
+  ai_anthropic: {
+    how: [
+      "Open console.anthropic.com, then API keys, and create a key.",
+      "It stays your account, so you see what it costs and can revoke it whenever you like.",
+    ],
+    fields: [{ name: "api_key", label: "Anthropic API key", secret: true }],
+  },
+  ai_gemini: {
+    how: [
+      "Open aistudio.google.com, then Get API key.",
+      "This is the key for asking Gemini questions. The picture key on the Design tab is separate.",
+    ],
+    fields: [{ name: "api_key", label: "Gemini API key", secret: true }],
+  },
+  ai_perplexity: {
+    how: [
+      "Open perplexity.ai, then Settings, then API, and generate a key.",
+      "It stays your account, so you see what it costs and can revoke it whenever you like.",
+    ],
+    fields: [{ name: "api_key", label: "Perplexity API key", secret: true }],
+  },
+  serp: {
+    how: [
+      "Create a DataForSEO account and copy the login and password from its dashboard.",
+      "Without it, rankings come from Search Console's own average position, which is free but is not a live search result.",
+    ],
+    fields: [
+      { name: "login", label: "DataForSEO login" },
+      { name: "password", label: "DataForSEO password", secret: true },
+    ],
+  },
   bing: {
     how: [
       "Open Bing Webmaster Tools and import your site from Search Console, or add it by hand.",
