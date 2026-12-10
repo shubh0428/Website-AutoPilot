@@ -4,6 +4,7 @@
 import { BOTS } from "@autopilot/core";
 import type { JobContext } from "../../runtime/context";
 import { DAY_MS, isoDay, recordEvent } from "./common";
+import { ensureLogDrain } from "../../ship/log-drain";
 
 const AI_TOKENS = new Set(BOTS.filter((b) => b.purpose !== "search").map((b) => b.token));
 const QUIET_DAYS = 7;
@@ -42,13 +43,22 @@ export async function botLogsGraph(ctx: JobContext): Promise<Record<string, unkn
     .select("id", { count: "exact", head: true })
     .eq("site_id", site.id);
   if (!drainSet && !everSeen) {
-    await e.status(
-      "Lens",
-      "blocked",
-      "Add the Vercel log drain so Lens can see which bots visit your pages",
-      { blockedBy: "vercel" },
-    );
-    return { blocked: "vercel log drain" };
+    // Try to set it up rather than just asking for it: the owner connected Vercel already, and if
+    // that key is allowed to do this there is nothing for them to do by hand.
+    const base = process.env.APP_URL ?? "";
+    const drain = base
+      ? await ensureLogDrain(db, site.id, base)
+      : { ok: false as const, reason: "the dashboard address is not set", blockedBy: "vercel" };
+    if (drain.ok) {
+      await e.status("Lens", "idle", "Crawler visit logging is set up. The first day of visits arrives tomorrow.", {
+        payload: { phase: "done" },
+      });
+      return { drain: "created" };
+    }
+    await e.status("Lens", "blocked", `Crawler visits cannot be logged yet because ${drain.reason}`, {
+      blockedBy: drain.blockedBy,
+    });
+    return { blocked: drain.blockedBy };
   }
 
   const yesterday = isoDay(new Date(Date.now() - DAY_MS));

@@ -457,7 +457,25 @@ async function aiChannel(ctx: JobContext, auth: GoogleAuth | null, ga4: Connecti
   if (ga4?.status !== "connected" || !auth || meta.ai_channel_created || !meta.property_id)
     return { created: false };
   await e!.emit("Radar", "tool_call", "Google Analytics: add the AI assistants channel group");
-  const res = await ensureAiChannelGroup(auth, String(meta.property_id));
+  let res;
+  try {
+    res = await ensureAiChannelGroup(auth, String(meta.property_id));
+  } catch (err) {
+    // One switch nobody has turned on should not take the whole reputation check down with it.
+    // Splitting AI assistant visits out in Analytics is a nice to have; the reviews, mentions and
+    // outreach this job also does are not, and they do not need this API at all.
+    const message = (err as Error).message;
+    const off = /has not been used in project|is disabled|SERVICE_DISABLED/i.test(message);
+    await e!.emit(
+      "Radar",
+      "status",
+      off
+        ? "Visits from AI assistants cannot be split out yet: the Google Analytics Admin API is switched off for our account. Everything else here still ran."
+        : `Visits from AI assistants could not be split out: ${message.slice(0, 160)}`,
+      { state: "idle", payload: { capability: "C06", blocked_by: "analytics admin api" } },
+    );
+    return { created: false, blocked: off ? "analytics admin api" : "google analytics" };
+  }
   await db
     .from("connections")
     .update({ meta: { ...meta, ai_channel_created: true, ai_channel_group: res.name } })
