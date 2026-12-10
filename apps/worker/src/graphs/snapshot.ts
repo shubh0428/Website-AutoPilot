@@ -33,29 +33,43 @@ export async function snapshotGraph(ctx: JobContext): Promise<Record<string, unk
 
   await e.status("Radar", "working", "Taking today's measurements");
 
+  // Each measure is taken on its own and a failure in one never costs the others.
+  //
+  // A day missed here can never be filled in: Search Console will not say later what it thought
+  // yesterday, and nor will a browser. Google's inspection API answered 500 on the very first run,
+  // and letting that lose the day's rankings, traffic and speed as well would be the wrong trade.
+
   // Rankings and traffic, straight from Google's own figures for that day.
   const { connectors } = await searchConnectorsFor(ctx);
   const gsc = connectors.find((c): c is GscConnector => c instanceof GscConnector);
   let searchNote = "no search connection";
   if (gsc) {
-    const totals = await gsc.pullTotals(date, date);
-    const day = totals[0];
-    if (day) {
-      row.clicks = day.clicks;
-      row.impressions = day.impressions;
-      // A day the site was never shown has no position to report, and storing one invents a number.
-      row.avg_position = day.impressions > 0 ? Math.round(day.position * 100) / 100 : null;
-      searchNote = `${day.impressions} times shown, ${day.clicks} clicks, average position ${row.avg_position ?? "none"}`;
-    } else searchNote = "Google had no figures for that day yet";
+    try {
+      const totals = await gsc.pullTotals(date, date);
+      const day = totals[0];
+      if (day) {
+        row.clicks = day.clicks;
+        row.impressions = day.impressions;
+        // A day the site was never shown has no position to report, and storing one invents a number.
+        row.avg_position = day.impressions > 0 ? Math.round(day.position * 100) / 100 : null;
+        searchNote = `${day.impressions} times shown, ${day.clicks} clicks, average position ${row.avg_position ?? "none"}`;
+      } else searchNote = "Google had no figures for that day yet";
+    } catch (err) {
+      searchNote = `search figures could not be read: ${(err as Error).message.slice(0, 120)}`;
+    }
   }
 
   // How many pages Google says are indexed, asked page by page because there is no total to read.
   let indexNote = "not checked";
   if (gsc) {
-    const urls = await submittedUrls(site.url, ctx.signal);
+    const urls = await submittedUrls(site.url, ctx.signal).catch(() => [] as string[]);
     let indexed = 0;
+    let asked = 0;
     for (const url of urls) {
-      const r = await gsc.inspect(url);
+      // One page Google will not answer about is one page missing from the count, not a lost day.
+      const r = await gsc.inspect(url).catch(() => null);
+      if (!r) continue;
+      asked += 1;
       if (r.verdict === "PASS") indexed += 1;
       await db.from("index_checks").upsert(
         {
@@ -68,10 +82,13 @@ export async function snapshotGraph(ctx: JobContext): Promise<Record<string, unk
         { onConflict: "site_id,date,url" },
       );
     }
-    if (urls.length) {
+    if (asked) {
       row.indexed_pages = indexed;
       row.submitted_pages = urls.length;
-      indexNote = `${indexed} of ${urls.length} pages indexed`;
+      indexNote =
+        asked === urls.length
+          ? `${indexed} of ${urls.length} pages indexed`
+          : `${indexed} of ${urls.length} pages indexed, ${urls.length - asked} Google would not answer about today`;
     }
   }
 
@@ -99,7 +116,10 @@ export async function snapshotGraph(ctx: JobContext): Promise<Record<string, unk
     .is("checked_at", null);
   for (const check of due ?? []) {
     if (!gsc) break;
-    const r = await gsc.inspect(check.url as string);
+    // A re-check Google will not answer stays due, so it is asked again tomorrow rather than
+    // recorded as though it had been answered.
+    const r = await gsc.inspect(check.url as string).catch(() => null);
+    if (!r) continue;
     await db
       .from("index_rechecks")
       .update({
