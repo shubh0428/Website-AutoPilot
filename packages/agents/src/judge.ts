@@ -53,11 +53,41 @@ const noindex = (p: CrawlPage | null, isPreview = false) =>
   /noindex/i.test(p?.raw.metaRobots ?? "") ||
   (!isPreview && /noindex/i.test(p?.raw.headers["x-robots-tag"] ?? ""));
 
+/**
+ * Puts a preview page back under the site's own address before the problem library reads it.
+ *
+ * A preview is served from a throwaway Vercel address while its canonical correctly points at the
+ * real site. Read literally that is "this page says the real version is on another website", which
+ * is exactly what a canonical is for, and the library marked it serious on every preview. The count
+ * went from nothing to one on every change, so no fix could pass this check on any site: that is
+ * seventeen fixes stopped by the address they were tested at rather than by anything in them.
+ */
+function atSiteAddress(siteUrl: string, pages: CrawlPage[]): CrawlPage[] {
+  const site = (() => {
+    try {
+      return new URL(siteUrl).origin;
+    } catch {
+      return null;
+    }
+  })();
+  if (!site) return pages;
+  return pages.map((p) => {
+    const host = hostOfUrl(p.url);
+    if (!host || !/(^|\.)vercel\.app$/i.test(host)) return p;
+    try {
+      const url = new URL(p.url);
+      return { ...p, url: `${site}${url.pathname}${url.search}` };
+    } catch {
+      return p;
+    }
+  });
+}
+
 async function seriousFindings(siteUrl: string, pages: CrawlPage[], facts: Fact[]): Promise<number> {
   const ctx: RuleContext = {
     site: makeSite(siteUrl),
     stack: EMPTY_STACK,
-    crawl: makeCrawl(siteUrl, pages),
+    crawl: makeCrawl(siteUrl, atSiteAddress(siteUrl, pages)),
     facts,
   };
   const rules = JUDGED_RULES.map((id) => ruleById(id)).filter((r) => r !== undefined);

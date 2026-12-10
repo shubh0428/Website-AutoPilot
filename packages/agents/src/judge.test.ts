@@ -88,3 +88,34 @@ describe("preview noindex header", () => {
     expect(onRealSite.checks.find((c) => c.name.startsWith("Still indexable"))?.passed).toBe(false);
   });
 });
+
+describe("a preview is judged on the page, not on the address it is served from", () => {
+  const page = (url: string, canonical: string): CrawlPage =>
+    ({
+      url,
+      status: 200,
+      raw: {
+        canonical,
+        title: "Roof surveys | Northgate",
+        metaRobots: "",
+        headers: {},
+        wordCount: 500,
+        h1: ["Roof surveys"],
+        html: "<html></html>",
+      },
+      bots: {},
+    }) as unknown as CrawlPage;
+
+  it("does not count a preview's canonical as pointing at another website", async () => {
+    const live = page("https://northgate.example/", "https://northgate.example/");
+    const preview = page("https://abc123.vercel.app/", "https://northgate.example/");
+    const report = await judge({
+      siteUrl: "https://northgate.example",
+      pairs: [{ path: "/", before: live, after: preview }],
+      facts: [],
+    } as never);
+    const check = report.checks.find((c) => c.name === "No new serious problems")!;
+    expect(check.after, "the preview address must not add a problem of its own").toBe(check.before);
+    expect(check.passed).toBe(true);
+  });
+});
