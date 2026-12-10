@@ -43,7 +43,7 @@ function Delta({ tile, compact }: { tile: ScoreTileData; compact?: boolean }) {
     return (
       <p className="inline-flex items-center gap-1 text-[12px] text-muted">
         <Minus aria-hidden className="size-3.5" />
-        Same as the starting point on {shortDate(baseline.date)}
+        {compact ? `Same as ${shortDate(baseline.date)}` : `Same as the starting point on ${shortDate(baseline.date)}`}
       </p>
     );
   }
@@ -63,7 +63,8 @@ function Delta({ tile, compact }: { tile: ScoreTileData; compact?: boolean }) {
         <span className="sr-only">, {better ? "better" : "worse"}</span>
       </span>
       <span className="text-muted">
-        {compact ? "vs start" : `since the starting point on ${shortDate(baseline.date)}`}
+        {/* Dated even when short, because a comparison with no date tells nobody what it is against. */}
+        {compact ? `vs ${shortDate(baseline.date)}` : `since the starting point on ${shortDate(baseline.date)}`}
       </span>
     </p>
   );

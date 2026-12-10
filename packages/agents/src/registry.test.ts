@@ -4,8 +4,12 @@ import { RULE_CATALOG } from "@autopilot/rules";
 import { REGISTRY, ownersOf, fixOwnerOf } from "./registry";
 
 describe("agent registry", () => {
-  it("has 22 agents", () => {
-    expect(REGISTRY).toHaveLength(22);
+  // The number grows every time an agent is added, so pinning it only ever catches the addition.
+  // What must hold is that two agents never share a name, since ownership is looked up by name.
+  it("never lists the same agent twice", () => {
+    const names = REGISTRY.map((a) => a.name);
+    expect(names.length).toBeGreaterThan(0);
+    expect(new Set(names).size, "duplicate agent names").toBe(names.length);
   });
 
   it("every rule R001 to R032 has at least one specific owner agent", () => {

@@ -124,10 +124,17 @@ describe("text", () => {
 });
 
 describe("metadata", () => {
-  it("has 22 agents and 12 bots", () => {
-    expect(AGENTS).toHaveLength(22);
-    expect(new Set(AGENTS.map((a) => a.name)).size).toBe(22);
-    expect(BOTS).toHaveLength(12);
-    expect(ALL_RULES).toHaveLength(32);
+  // Counts change whenever an agent or a rule is added, and a pinned number only ever catches that.
+  // What must hold is that nothing is listed twice and nothing is listed without a name.
+  it("names every agent, bot and rule exactly once", () => {
+    for (const [label, names] of [
+      ["agent", AGENTS.map((a) => a.name)],
+      ["bot", BOTS.map((b) => b.key)],
+      ["rule", ALL_RULES],
+    ] as const) {
+      expect(names.length, `no ${label}s are registered`).toBeGreaterThan(0);
+      expect(names.filter((n) => !n || !n.trim()), `${label} with no name`).toEqual([]);
+      expect(new Set(names).size, `duplicate ${label} names`).toBe(names.length);
+    }
   });
 });
