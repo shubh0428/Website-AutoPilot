@@ -174,10 +174,26 @@ async function radarSteps(ctx: JobContext): Promise<Record<string, unknown>> {
       done.push("gsc");
       await recordGoogleCheck(db, site.id, "gsc", { ok: true });
       const ranksWritten = await writeRanksFromSearchConsole(db, site.id, from);
+
+      // The real figures, including the queries Google will not name, so nobody is shown a tenth of
+      // their own traffic.
+      const totals = await gscConnector.pullTotals(from, date);
+      for (let i = 0; i < totals.length; i += 200) {
+        await db.from("scores_daily").upsert(
+          totals.slice(i, i + 200).map((t) => ({
+            site_id: site.id,
+            date: t.date,
+            clicks: t.clicks,
+            impressions: t.impressions,
+            avg_position: Math.round(t.position * 100) / 100,
+          })),
+          { onConflict: "site_id,date" },
+        );
+      }
       await e.emit(
         "Radar",
         "finding",
-        `I read your search history back to ${from}: ${backfilled} rows, and ${ranksWritten} daily positions for the words you show up for.`,
+        `I read your search history back to ${from}: ${totals.length} days of traffic and ${ranksWritten} daily positions for the words you show up for.`,
       );
     } catch (err) {
       await e.emit("Radar", "error", `Could not read your search history: ${(err as Error).message}`);

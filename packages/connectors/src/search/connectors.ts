@@ -41,6 +41,14 @@ export interface SearchSink {
   log(siteId: string, message: string): Promise<void>;
 }
 
+/** One day's real search figures, with nothing left out. */
+export interface DailyTotal {
+  date: string;
+  clicks: number;
+  impressions: number;
+  position: number;
+}
+
 const GSC_SCOPE = "https://www.googleapis.com/auth/webmasters";
 const GA_SCOPE = "https://www.googleapis.com/auth/analytics.readonly";
 /** URL Inspection allows 2,000 calls per property per day; keep per deploy use small (spec section 12). */
@@ -98,6 +106,31 @@ export class GscConnector implements SearchConnector {
     }
     await this.sink.gscRows(siteId, rows);
     return rows.length;
+  }
+
+  /**
+   * The true clicks and impressions per day, including the queries Google will not name.
+   *
+   * Asking with the query dimension returns only the named subset, which for a small site can be a
+   * tenth of the real figure. Asking without it returns everything, so this is what a person should
+   * be shown as their traffic.
+   */
+  async pullTotals(startDate: string, endDate: string): Promise<DailyTotal[]> {
+    const j = await this.auth.call<{
+      rows?: { keys: string[]; clicks: number; impressions: number; position: number }[];
+    }>(GSC_SCOPE, "POST", `${this.base()}/searchAnalytics/query`, {
+      startDate,
+      endDate,
+      dimensions: ["date"],
+      rowLimit: 1000,
+      dataState: "final",
+    });
+    return (j.rows ?? []).map((r) => ({
+      date: r.keys[0] ?? "",
+      clicks: r.clicks,
+      impressions: r.impressions,
+      position: r.position,
+    }));
   }
 
   async pullDaily(siteId: string, date: string): Promise<void> {
