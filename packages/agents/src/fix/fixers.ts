@@ -24,6 +24,15 @@ import { cartographerLinks } from "../build/links";
 import { gatekeeperOutbound, withExternalLinks } from "../build/outbound";
 import { polyglotHreflang } from "../build/polyglot";
 import { rendererPrerender } from "../build/renderer";
+import {
+  architectEntityPages,
+  gatekeeperRedirectChains,
+  lanternContrast,
+  lanternPopup,
+  ledgerNap,
+  markerSchemaValid,
+  scribeFactBlock,
+} from "./missing";
 
 const ruleName = (id: string) => RULE_META_BY_ID[id]?.name ?? id;
 const tierOf = (id: string) => RULE_META_BY_ID[id]?.defaultTier ?? "amber";
@@ -487,4 +496,12 @@ export const FIXERS: Record<string, Fixer> = {
   R010: polyglotHreflang,
   R028: architectLegal,
   R003_EXTERNAL: gatekeeperOutbound,
+  // The seven that had no fix at all, so every one of their issues reported "nothing to fix".
+  R005: gatekeeperRedirectChains,
+  R007: architectEntityPages,
+  R016: markerSchemaValid,
+  R017: scribeFactBlock,
+  R020: ledgerNap,
+  R026: lanternPopup,
+  R027: lanternContrast,
 };
