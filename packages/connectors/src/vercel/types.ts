@@ -74,13 +74,17 @@ export class VercelRest implements VercelApi {
     private readonly teamId?: string,
   ) {}
 
-  private async call<T>(method: string, path: string): Promise<T> {
+  private async call<T>(method: string, path: string, body?: unknown): Promise<T> {
     const sep = path.includes("?") ? "&" : "?";
     const res = await fetch(
       `https://api.vercel.com${path}${this.teamId ? `${sep}teamId=${this.teamId}` : ""}`,
       {
         method,
-        headers: { authorization: `Bearer ${this.token}` },
+        headers: {
+          authorization: `Bearer ${this.token}`,
+          ...(body === undefined ? {} : { "content-type": "application/json" }),
+        },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       },
     );
     if (!res.ok) throw new Error(`Vercel ${method} ${path.split("?")[0]} failed with status ${res.status}`);
@@ -101,8 +105,23 @@ export class VercelRest implements VercelApi {
   async getDeployment(id: string) {
     return toDeployment(await this.call<DeploymentJson>("GET", `/v13/deployments/${id}`));
   }
+  /**
+   * Puts a known good deployment back in production.
+   *
+   * Vercel's own rollback endpoint only steps back to the deployment immediately before the current
+   * one, and answers 402 for anything further back. Real rollbacks are almost never one step back:
+   * by the time something is found to be wrong, other deploys have usually happened. Redeploying
+   * the build we recorded as good puts exactly that code live however many deploys ago it was, and
+   * leaves the history readable, because going back shows up as a deployment of its own.
+   */
   async rollback(projectId: string, deploymentId: string) {
-    await this.call("POST", `/v9/projects/${projectId}/rollback/${deploymentId}`);
+    await this.call("POST", "/v13/deployments", {
+      name: projectId,
+      project: projectId,
+      target: "production",
+      deploymentId,
+      meta: { autopilotRollbackOf: deploymentId },
+    });
   }
   async productionUrl(projectId: string) {
     const j = await this.call<{
