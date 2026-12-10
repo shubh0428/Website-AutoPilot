@@ -26,6 +26,19 @@ export class CostMeter {
   }
 }
 
+/**
+ * Which models have told us they will not take a thinking setting.
+ *
+ * Not a hard coded list of model names, because that list is wrong the day a model is swapped. The
+ * API is asked, once per model per process, and the answer is remembered.
+ */
+const REFUSES_THINKING = new Set<string>();
+
+const notSupported = (err: unknown): boolean =>
+  err instanceof Anthropic.APIError &&
+  err.status === 400 &&
+  /thinking\.type[^"]*" is not supported for this model/i.test(String(err.message));
+
 class AnthropicLLM implements LLM {
   private client = new Anthropic();
   constructor(
@@ -33,29 +46,39 @@ class AnthropicLLM implements LLM {
     private meter: CostMeter,
   ) {}
   async complete(req: LLMRequest, signal?: AbortSignal): Promise<LLMResponse> {
-    const res = await this.client.messages.create(
-      {
-        model: this.model,
-        max_tokens: req.maxTokens ?? 1024,
-        // These models think before answering unless told not to, and that thinking is billed as
-        // output and counts against max_tokens. Left on, a request for a page of markup spent its
-        // whole budget thinking and came back with a thinking block and no text at all, which looked
-        // for all the world like the model refusing the prompt. "between_tools" is how this model is
-        // told not to think ahead of its answer; "disabled" is rejected by the API.
-        thinking: { type: "between_tools" },
-        system: req.cacheSystem
-          ? [
-              {
-                type: "text" as const,
-                text: `${req.system}\n\n${UNTRUSTED_RULE}`,
-                cache_control: { type: "ephemeral" as const },
-              },
-            ]
-          : `${req.system}\n\n${UNTRUSTED_RULE}`,
-        messages: [{ role: "user" as const, content: req.prompt }],
-      },
-      { signal },
-    );
+    const body = {
+      model: this.model,
+      max_tokens: req.maxTokens ?? 1024,
+      system: req.cacheSystem
+        ? [
+            {
+              type: "text" as const,
+              text: `${req.system}\n\n${UNTRUSTED_RULE}`,
+              cache_control: { type: "ephemeral" as const },
+            },
+          ]
+        : `${req.system}\n\n${UNTRUSTED_RULE}`,
+      messages: [{ role: "user" as const, content: req.prompt }],
+    };
+    // Some models think before answering unless told not to, and that thinking is billed as output
+    // and counts against max_tokens. Left on, a request for a page of markup spent its whole budget
+    // thinking and came back with a thinking block and no text at all, which looked for all the
+    // world like the model refusing the prompt. Models differ on how they are told: one takes
+    // "between_tools", another takes "disabled", and a third takes neither and does not think
+    // anyway. So the setting is offered and dropped if the model says it does not take it.
+    const send = (thinking: boolean) =>
+      this.client.messages.create(
+        thinking ? { ...body, thinking: { type: "between_tools" as const } } : body,
+        { signal },
+      );
+    let res;
+    try {
+      res = await send(!REFUSES_THINKING.has(this.model));
+    } catch (err) {
+      if (!notSupported(err)) throw err;
+      REFUSES_THINKING.add(this.model);
+      res = await send(false);
+    }
     const text = res.content.map((c) => (c.type === "text" ? c.text : "")).join("");
     // An empty reply is always a fault worth naming, never an answer worth passing on.
     if (!text.trim())
