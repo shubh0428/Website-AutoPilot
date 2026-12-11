@@ -116,6 +116,46 @@ async function enqueue(
   });
 }
 
+/**
+ * Queues one scan to confirm what a change actually settled.
+ *
+ * Collapsed to one per site per hour: several fixes often go live together, and a scan crawls the
+ * whole site, so running one per fix would spend the client's budget measuring the same pages over
+ * and over. Delayed a little so the new version is actually being served when it is measured.
+ */
+async function queueVerificationScan(ctx: JobContext): Promise<void> {
+  const hour = new Date().toISOString().slice(0, 13);
+  const { data: run } = await ctx.db
+    .from("agent_runs")
+    .insert({
+      site_id: ctx.site!.id,
+      agent: "Doctor",
+      job_type: "full_scan",
+      status: "queued",
+      input: { reason: "checking what the change settled" },
+      idempotency_key: `verify-${ctx.site!.id}-${hour}`,
+    })
+    .select("id")
+    .maybeSingle();
+  // No row means one is already queued for this hour, which is the point.
+  if (!run) return;
+  await ctx.db.rpc("enqueue_job", {
+    _queue: "scan",
+    _message: {
+      site_id: ctx.site!.id,
+      job_type: "full_scan",
+      input: { reason: "checking what the change settled" },
+      idempotency_key: `verify-${ctx.site!.id}-${hour}`,
+      requested_by: null,
+      run_id: run.id,
+    },
+    _delay: VERIFY_SCAN_DELAY_S,
+  });
+}
+
+/** Long enough for the new version to be the one being served. */
+const VERIFY_SCAN_DELAY_S = 180;
+
 export async function publishGraph(ctx: JobContext): Promise<Record<string, unknown>> {
   const { site, emitter: e } = ctx;
   if (!site || !e) throw new Error("publish needs a site");
@@ -187,6 +227,15 @@ async function publishSteps(
     state: "READY",
   });
   if (fix.issue_id) await db.from("issues").update({ status: "fixed" }).eq("id", fix.issue_id);
+
+  // Measure the site again, because one fix usually settles more than the problem it was raised for.
+  //
+  // Only the problem a fix was raised against was closed here. A change made once in a shared
+  // component fixes the same fault on every page that uses it, and those stayed open: on one client
+  // a single structured data fix settled twenty other pages, and the dashboard went on reporting
+  // them as outstanding because nothing re-measured. Nothing schedules a full scan, so without this
+  // the count would never have caught up.
+  await queueVerificationScan(ctx);
   if (fix.payload.calendar_id)
     await db.from("content_calendar").update({ status: "published" }).eq("id", fix.payload.calendar_id);
   await db.from("audit_log").insert({
