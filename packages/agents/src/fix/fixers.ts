@@ -24,6 +24,7 @@ import { cartographerLinks } from "../build/links";
 import { gatekeeperOutbound, withExternalLinks } from "../build/outbound";
 import { polyglotHreflang } from "../build/polyglot";
 import { rendererPrerender } from "../build/renderer";
+import { sprinterResize } from "./oversized";
 import {
   architectEntityPages,
   gatekeeperRedirectChains,
@@ -488,7 +489,13 @@ export const FIXERS: Record<string, Fixer> = {
   R014: lanternAlt,
   R015: markerSchema,
   R018: cartographerLlms,
-  R029: sprinterLazy,
+  // R029 covers two different faults: a picture larger than its slot, which only a smaller file
+  // fixes, and one that loads before it is needed, which is a source change. The evidence says
+  // which, so the right one is chosen rather than always trying the same.
+  R029: async (i) => {
+    const oversized = (i.issue.evidence?.snippets ?? []).some((s) => /oversized/i.test(s.label));
+    return oversized ? sprinterResize(i) : sprinterLazy(i);
+  },
   R031: cartographerSitemap,
   // P7 builders
   R001: rendererPrerender,

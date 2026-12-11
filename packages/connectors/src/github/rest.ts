@@ -136,16 +136,38 @@ export class GitHubRest implements GitHubApi {
     );
     return j.tree.filter((t) => t.type === "blob").map((t) => t.path);
   }
+  async readFileBytes(ref: RepoRef, path: string, branch: string) {
+    try {
+      const j = await this.call<{ content?: string }>(
+        "GET",
+        `${this.r(ref)}/contents/${path.split("/").map(encodeURIComponent).join("/")}?ref=${encodeURIComponent(branch)}`,
+      );
+      return j.content ? Buffer.from(j.content, "base64") : null;
+    } catch (e) {
+      if ((e as { status?: number }).status === 404) return null;
+      throw e;
+    }
+  }
+
   async commitFiles(ref: RepoRef, branch: string, message: string, changes: FileChange[]) {
     const headSha = await this.branchSha(ref, branch);
     const head = await this.call<{ tree: { sha: string } }>("GET", `${this.r(ref)}/git/commits/${headSha}`);
+    // Anything that is not text is uploaded on its own first, because a tree entry can only carry
+    // text inline. Its identifier then goes into the tree in place of the content.
+    const entries = await Promise.all(
+      changes.map(async (c) => {
+        if (c.content === null) return { path: c.path, mode: "100644", type: "blob", sha: null };
+        if (c.encoding !== "base64") return { path: c.path, mode: "100644", type: "blob", content: c.content };
+        const blob = await this.call<{ sha: string }>("POST", `${this.r(ref)}/git/blobs`, {
+          content: c.content,
+          encoding: "base64",
+        });
+        return { path: c.path, mode: "100644", type: "blob", sha: blob.sha };
+      }),
+    );
     const tree = await this.call<{ sha: string }>("POST", `${this.r(ref)}/git/trees`, {
       base_tree: head.tree.sha,
-      tree: changes.map((c) =>
-        c.content === null
-          ? { path: c.path, mode: "100644", type: "blob", sha: null }
-          : { path: c.path, mode: "100644", type: "blob", content: c.content },
-      ),
+      tree: entries,
     });
     const commit = await this.call<{ sha: string }>("POST", `${this.r(ref)}/git/commits`, {
       message,

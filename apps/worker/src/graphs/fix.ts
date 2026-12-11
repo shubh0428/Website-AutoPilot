@@ -1,6 +1,5 @@
 // fix graph (spec section 22): Strategist picks an issue > owner Fix agent drafts the change >
 // connector.applyChange (branch, PR, preview) > Judge on the preview > approval gate or straight to publish.
-import { createHash } from "node:crypto";
 import { Annotation, END, START, StateGraph } from "@langchain/langgraph";
 import type { AgentName, Evidence, Fact, Tier } from "@autopilot/core";
 import { stripDashes } from "@autopilot/core";
@@ -21,6 +20,8 @@ import { Renderer } from "../sense/lens";
 import { fetchText, measurePage, visualDiff } from "../ship/measure";
 import { NotConnectedError, platformFor, type SitePlatform } from "../ship/platform";
 import { notifyApprovers } from "../ship/notify";
+import { shrinkImage } from "../ship/images";
+import { changeHash } from "../ship/change-hash";
 import { MAX_FILES, proposeChange } from "../ship/coding-agent";
 import { componentsForPage } from "../ship/component-for-page";
 import { withdrawRejectedChange } from "../ship/withdraw";
@@ -313,7 +314,11 @@ export async function fixGraph(ctx: JobContext): Promise<Record<string, unknown>
           repo: {
             list: () => platform!.github.listFiles(platform!.repo, base),
             read: (p) => platform!.github.readFile(platform!.repo, p, base),
+            readBytes: (p) => platform!.github.readFileBytes(platform!.repo, p, base),
           },
+          // Resizing is handed in rather than imported into the fix rules, so those stay free of
+          // image libraries.
+          images: { shrink: shrinkImage },
           facts: (facts ?? []).map(
             (f) =>
               ({
@@ -381,14 +386,12 @@ export async function fixGraph(ctx: JobContext): Promise<Record<string, unknown>
       // each page it was seen on. Left alone that opens an identical pull request per page: two
       // arrived for one footer image, and twenty two of these problems are outstanding. The owner
       // should be asked once.
-      const changeHash = createHash("sha256")
-        .update(JSON.stringify([...draft.files].sort((a, b) => a.path.localeCompare(b.path))))
-        .digest("hex");
+      const fingerprint = changeHash(draft.files);
       const { data: already } = await db
         .from("fixes")
         .select("id, title_plain, pr_url")
         .eq("site_id", site.id)
-        .eq("change_hash", changeHash)
+        .eq("change_hash", fingerprint)
         .in("status", ["drafting", "testing", "awaiting_approval", "live"])
         .limit(1)
         .maybeSingle();
@@ -416,7 +419,7 @@ export async function fixGraph(ctx: JobContext): Promise<Record<string, unknown>
           kind: "code",
           title_plain: draft.titlePlain,
           why_plain: draft.whyPlain,
-          change_hash: changeHash,
+          change_hash: fingerprint,
           payload: { files: draft.files.map((f) => f.path), testHook: input.testHook ?? null },
           diff_summary: {
             files: draft.files.map((f) => ({

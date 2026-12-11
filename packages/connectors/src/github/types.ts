@@ -9,6 +9,13 @@ export interface RepoRef {
 export interface FileChange {
   path: string;
   content: string | null; // null deletes the file
+  /**
+   * How `content` is written. Text by default.
+   *
+   * A picture is not text: handing its bytes over as a string mangles them, so a smaller image
+   * could never be committed and the one real fix for an oversized photograph was out of reach.
+   */
+  encoding?: "utf-8" | "base64";
 }
 
 export interface PullRequest {
@@ -37,6 +44,8 @@ export interface GitHubApi {
   branchSha(ref: RepoRef, branch: string): Promise<string>;
   createBranch(ref: RepoRef, branch: string, fromSha: string): Promise<void>;
   readFile(ref: RepoRef, path: string, branch: string): Promise<string | null>;
+  /** The raw bytes of a file, for anything that is not text. */
+  readFileBytes(ref: RepoRef, path: string, branch: string): Promise<Buffer | null>;
   listFiles(ref: RepoRef, branch: string): Promise<string[]>;
   /** One commit with every change, on top of the branch head. Returns the new commit sha. */
   commitFiles(ref: RepoRef, branch: string, message: string, changes: FileChange[]): Promise<string>;

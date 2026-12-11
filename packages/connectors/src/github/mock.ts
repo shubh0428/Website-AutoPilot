@@ -128,6 +128,11 @@ export class MockGitHub implements GitHubApi {
   async readFile(_ref: RepoRef, path: string, branch: string) {
     return this.branch(branch).files.get(path) ?? null;
   }
+
+  async readFileBytes(_ref: RepoRef, path: string, branch: string) {
+    const text = this.branch(branch).files.get(path);
+    return text === undefined ? null : Buffer.from(text, "binary");
+  }
   async listFiles(_ref: RepoRef, branch: string) {
     return [...this.branch(branch).files.keys()].sort();
   }
