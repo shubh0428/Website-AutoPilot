@@ -1,5 +1,6 @@
 // fix graph (spec section 22): Strategist picks an issue > owner Fix agent drafts the change >
 // connector.applyChange (branch, PR, preview) > Judge on the preview > approval gate or straight to publish.
+import { createHash } from "node:crypto";
 import { Annotation, END, START, StateGraph } from "@langchain/langgraph";
 import type { AgentName, Evidence, Fact, Tier } from "@autopilot/core";
 import { stripDashes } from "@autopilot/core";
@@ -373,6 +374,36 @@ export async function fixGraph(ctx: JobContext): Promise<Record<string, unknown>
         .eq("rule_id", issue.rule_id)
         .maybeSingle();
       const tier = effectiveTier((override?.tier as Tier | null) ?? draft.tier, site);
+
+      // The same change, reached from two different pages, is still one change.
+      //
+      // A navigation bar or a footer appears on every page, so a fault in one is reported against
+      // each page it was seen on. Left alone that opens an identical pull request per page: two
+      // arrived for one footer image, and twenty two of these problems are outstanding. The owner
+      // should be asked once.
+      const changeHash = createHash("sha256")
+        .update(JSON.stringify([...draft.files].sort((a, b) => a.path.localeCompare(b.path))))
+        .digest("hex");
+      const { data: already } = await db
+        .from("fixes")
+        .select("id, title_plain, pr_url")
+        .eq("site_id", site.id)
+        .eq("change_hash", changeHash)
+        .in("status", ["drafting", "testing", "awaiting_approval", "live"])
+        .limit(1)
+        .maybeSingle();
+      if (already) {
+        await e.status(
+          owner,
+          "idle",
+          already.pr_url
+            ? `This is the same change as "${already.title_plain}", which is already waiting for you, so it has not been raised twice.`
+            : `This is the same change as "${already.title_plain}", which is already in progress.`,
+          { payload: { phase: "done", fix_id: already.id } },
+        );
+        return { outcome: "already_proposed" };
+      }
+
       const { data: fix, error } = await db
         .from("fixes")
         .insert({
@@ -385,6 +416,7 @@ export async function fixGraph(ctx: JobContext): Promise<Record<string, unknown>
           kind: "code",
           title_plain: draft.titlePlain,
           why_plain: draft.whyPlain,
+          change_hash: changeHash,
           payload: { files: draft.files.map((f) => f.path), testHook: input.testHook ?? null },
           diff_summary: {
             files: draft.files.map((f) => ({
