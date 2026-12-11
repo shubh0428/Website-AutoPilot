@@ -12,6 +12,20 @@ export interface Evidence {
   screenshots?: string[]; // storage paths
   snippets?: { label: string; text: string }[];
   numbers?: Record<string, number>;
+  /**
+   * Colour pairs an accessibility check measured, kept so a fix can darken the real value.
+   *
+   * Without these a contrast fix has to invent a replacement, and inventing a colour means
+   * inventing somebody's brand, so the fix declines instead.
+   */
+  contrast?: {
+    selector: string;
+    foreground?: string;
+    background?: string;
+    ratio?: number;
+    fontSizePx?: number;
+    bold?: boolean;
+  }[];
   verified: boolean; // VERIFIED vs ESTIMATED
 }
 
@@ -318,7 +332,32 @@ export interface PageCapture {
   jsonld: unknown[];
   networkJson?: { url: string; body: unknown }[]; // JSON responses the public page itself called
   overlays?: OverlayInfo[];
-  axeViolations?: { id: string; impact: string | null; nodes: number; help: string }[];
+  axeViolations?: {
+    id: string;
+    impact: string | null;
+    nodes: number;
+    help: string;
+    /**
+     * The exact elements and colours the check measured, for the violations where knowing them
+     * makes a fix possible rather than a guess.
+     *
+     * Only the count used to be kept, so a contrast failure said "24 elements are hard to read" and
+     * nothing about which colours they were. A fix then had to invent a replacement, which means
+     * inventing a brand palette, so nineteen issues on one client sat open for want of data the
+     * check had already measured and thrown away.
+     */
+    measured?: {
+      selector: string;
+      /** The text colour, as the browser computed it. */
+      foreground?: string;
+      /** What it sits on, as the browser computed it. */
+      background?: string;
+      /** How far apart they are. Readable body text needs 4.5. */
+      ratio?: number;
+      fontSizePx?: number;
+      bold?: boolean;
+    }[];
+  }[];
   lighthouse?: { performance?: number; lcpMs?: number; cls?: number; inpMs?: number };
   screenshotPath?: string;
 }

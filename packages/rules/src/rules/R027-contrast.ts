@@ -22,6 +22,11 @@ export const R027 = defineRule("R027", (ctx) => {
           text: v.help,
         })),
         numbers: { elements: nodes },
+        // The colours the check actually measured, carried through so a fix can darken the real
+        // value rather than guess one. Only those with both ends and a selector are any use.
+        contrast: hits
+          .flatMap((v) => v.measured ?? [])
+          .filter((m) => m.selector && m.foreground && m.background),
         verified: true,
       },
     });

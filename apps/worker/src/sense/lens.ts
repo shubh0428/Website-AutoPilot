@@ -12,6 +12,7 @@ import { log } from "../runtime/log";
 import type { ToolLog } from "../runtime/tool-log";
 import { politeFetch, politeWait } from "./http";
 import { sameSite } from "./scout";
+import { MAX_MEASURED_NODES, measuredContrast } from "./contrast";
 
 const VIEWPORT = { width: 1366, height: 900 };
 const NAV_TIMEOUT_MS = 15_000;
@@ -226,6 +227,11 @@ export class Renderer {
           impact: v.impact ?? null,
           nodes: v.nodes.length,
           help: v.help,
+          // Keep what was measured for the checks where a fix needs the real values. Only contrast
+          // for now, because it is the one where the numbers alone make a repair possible.
+          ...(v.id === "color-contrast"
+            ? { measured: v.nodes.slice(0, MAX_MEASURED_NODES).map(measuredContrast) }
+            : {}),
         }));
       } catch (e) {
         if (signal.aborted) throw new AbortError();

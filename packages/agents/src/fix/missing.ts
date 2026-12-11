@@ -433,13 +433,30 @@ interface ContrastPair {
   selector: string;
   foreground: string;
   background: string;
-  ratio: number;
+  ratio?: number;
+  fontSizePx?: number;
+  bold?: boolean;
 }
 
-export const contrastPairs = (i: FixInput): ContrastPair[] =>
-  ((i.issue.evidence as { contrast?: ContrastPair[] } | undefined)?.contrast ?? []).filter(
-    (p) => p && p.foreground && p.background,
-  );
+/**
+ * The pairs worth acting on.
+ *
+ * A selector that matches half the page would recolour far more than the text that failed, so only
+ * ones naming a class or an element are kept, and each selector appears once however many elements
+ * share it.
+ */
+export const contrastPairs = (i: FixInput): ContrastPair[] => {
+  const seen = new Set<string>();
+  const out: ContrastPair[] = [];
+  for (const p of i.issue.evidence?.contrast ?? []) {
+    if (!p?.selector || !p.foreground || !p.background) continue;
+    if (/^(html|body|\*)$/i.test(p.selector.trim())) continue;
+    if (seen.has(p.selector)) continue;
+    seen.add(p.selector);
+    out.push(p as ContrastPair);
+  }
+  return out;
+};
 
 /**
  * Text that is too faint to read.
@@ -461,7 +478,12 @@ export const lanternContrast: Fixer = async (i) => {
   const src = (await i.repo.read(css)) ?? "";
   if (src.includes("autopilot-contrast")) return null;
   const rules = pairs
-    .map((p) => `  ${p.selector} { color: ${darkenToAa(p.foreground, p.background)}; }`)
+    .map((p) => {
+      // Large text is readable at a lower bar, so darkening it to the body text bar would change
+      // the look more than the standard asks for.
+      const large = (p.fontSizePx ?? 0) >= 24 || ((p.fontSizePx ?? 0) >= 18.66 && p.bold === true);
+      return `  ${p.selector} { color: ${darkenToAa(p.foreground, p.background, large ? 3 : 4.5)}; }`;
+    })
     .join("\n");
   const content = `${src}\n\n/* autopilot-contrast: darkened only as far as it takes to be readable, so the brand colour stays recognisable. */\n@layer utilities {\n${rules}\n}\n`;
   return draft(
@@ -474,7 +496,7 @@ export const lanternContrast: Fixer = async (i) => {
 };
 
 /** Steps a colour towards black until it is readable on its background, and no further. */
-export function darkenToAa(foreground: string, background: string): string {
+export function darkenToAa(foreground: string, background: string, target = 4.5): string {
   const rgb = (hex: string): [number, number, number] => {
     const h = hex.replace("#", "");
     const full = h.length === 3 ? h.split("").map((c) => c + c).join("") : h;
@@ -495,7 +517,7 @@ export function darkenToAa(foreground: string, background: string): string {
   let fg = rgb(foreground);
   // Twenty steps is enough to reach black from any colour, and stopping at the first readable step
   // keeps the change as small as it can be.
-  for (let step = 0; step < 20 && ratio(fg, bg) < 4.5; step += 1) {
+  for (let step = 0; step < 20 && ratio(fg, bg) < target; step += 1) {
     fg = fg.map((v) => Math.max(0, Math.round(v * 0.85))) as [number, number, number];
   }
   return `#${fg.map((v) => v.toString(16).padStart(2, "0")).join("")}`;
