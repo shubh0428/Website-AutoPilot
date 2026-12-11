@@ -23,6 +23,7 @@ const UNLOCK: Record<ScoreKey, NonNullable<ScoreTileData["unlock"]>> = {
   fact_conflicts: { icon: "facts", text: "Ledger needs facts in the Fact Registry to compare." },
   lcp_ms: { icon: "scan", text: "Sprinter measures this with Lighthouse on the next full scan." },
   avg_position: { icon: "plug", text: "Connect Search Console to see rankings. Radar needs it." },
+  click_rate: { icon: "plug", text: "Connect Search Console to see how often people click. Radar needs it." },
 };
 const SCORE_COLUMNS = `date, is_baseline, ${SCORES.map((s) => s.key).join(", ")}`;
 

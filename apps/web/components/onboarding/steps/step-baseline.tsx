@@ -16,6 +16,7 @@ const MISSING: Record<ScoreKey, string> = {
   fact_conflicts: "Ledger counts this once your facts are confirmed.",
   lcp_ms: "Sprinter measures this with Lighthouse on the next full scan.",
   avg_position: "Connect Search Console to see rankings. Radar needs it.",
+  click_rate: "Connect Search Console to see how often people click. Radar needs it.",
 };
 
 const PANEL_STATE: Record<string, string> = {

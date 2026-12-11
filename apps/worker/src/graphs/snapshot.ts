@@ -52,7 +52,11 @@ export async function snapshotGraph(ctx: JobContext): Promise<Record<string, unk
         row.impressions = day.impressions;
         // A day the site was never shown has no position to report, and storing one invents a number.
         row.avg_position = day.impressions > 0 ? Math.round(day.position * 100) / 100 : null;
-        searchNote = `${day.impressions} times shown, ${day.clicks} clicks, average position ${row.avg_position ?? "none"}`;
+        // Position on its own says nothing about whether the listing earns the click. This site sits
+        // at position 2 for one search and has never been clicked on it, which only shows up here.
+        row.click_rate =
+          day.impressions > 0 ? Math.round((day.clicks / day.impressions) * 10_000) / 100 : null;
+        searchNote = `${day.impressions} times shown, ${day.clicks} clicks (${row.click_rate ?? 0} percent), average position ${row.avg_position ?? "none"}`;
       } else searchNote = "Google had no figures for that day yet";
     } catch (err) {
       searchNote = `search figures could not be read: ${(err as Error).message.slice(0, 120)}`;

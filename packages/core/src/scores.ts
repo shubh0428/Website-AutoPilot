@@ -8,7 +8,8 @@ export type ScoreKey =
   | "citation_share"
   | "fact_conflicts"
   | "lcp_ms"
-  | "avg_position";
+  | "avg_position"
+  | "click_rate";
 
 export interface ScoreMeta {
   key: ScoreKey;
@@ -67,6 +68,13 @@ export const SCORES: readonly ScoreMeta[] = [
     plain: "Average Google position for the buyer searches that matter",
     unit: "position",
     higherIsBetter: false,
+  },
+  {
+    key: "click_rate",
+    label: "Click Rate",
+    plain: "How often people click after seeing you in search results",
+    unit: "percent",
+    higherIsBetter: true,
   },
 ] as const;
 
