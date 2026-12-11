@@ -171,18 +171,26 @@ export async function fixGraph(ctx: JobContext): Promise<Record<string, unknown>
         .eq("kind", "status")
         .gt("created_at", new Date(Date.now() - 24 * 3600_000).toISOString())
         .limit(500);
+      // Rules that fell through to the coding agent in the last day.
+      //
+      // Worth skipping only while there is nothing that can act on them. Now that the coding agent
+      // exists, skipping them means the one thing able to fix them never sees them, so they are
+      // only held back on an automatic run, where there is other work to get on with. Asked about
+      // a problem directly, we always try.
       const blockedRules = new Set(
         (blockedEvents ?? [])
           .map((b) => b.payload as { needs_coding_agent?: boolean; rule_id?: string } | null)
           .filter((p) => p?.needs_coding_agent && p.rule_id)
           .map((p) => p!.rule_id!),
       );
+      const codingAgentReady = !ctx.llm.mid.model.startsWith("mock:");
       const candidates = ((data ?? []) as IssueRow[]).filter(
         (i) =>
-          FIXERS[i.rule_id] &&
+          // A rule with no template is still worth attempting when the coding agent can try it.
+          (FIXERS[i.rule_id] || codingAgentReady) &&
           shouldPropose(fixAgent(i.rule_id), "code", history) &&
           (failureCount.get(i.id) ?? 0) < 2 &&
-          !blockedRules.has(i.rule_id),
+          (input.issue_id ? true : !blockedRules.has(i.rule_id)),
       );
       const ranked = candidates
         .map((i) => ({
@@ -240,7 +248,13 @@ export async function fixGraph(ctx: JobContext): Promise<Record<string, unknown>
     })
     .addNode("write_fix", async (s: S): Promise<Partial<S>> => {
       const issue = s.issue!;
-      const fixer = FIXERS[issue.rule_id]!;
+      // A rule with no template goes straight to the coding agent, which is the only thing that can
+      // try it, rather than being treated as an error.
+      const fixer =
+        FIXERS[issue.rule_id] ??
+        (async () => {
+          throw new NeedsCodingAgentError("no template fix exists for this rule");
+        });
       try {
         platform = await platformFor(db, site.id);
       } catch (err) {
