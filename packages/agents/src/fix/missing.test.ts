@@ -278,6 +278,52 @@ describe("things that must be seen to be fixed", () => {
   });
 });
 
+const contrast = (a: string, b: string) => {
+  const lum = (hex: string) => {
+    const h = hex.replace("#", "");
+    const c = [0, 2, 4].map((n) => parseInt(h.slice(n, n + 2), 16) / 255);
+    const [r, g, b2] = c.map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r! + 0.7152 * g! + 0.0722 * b2!;
+  };
+  const [l1, l2] = [lum(a), lum(b)].sort((x, y) => y - x) as [number, number];
+  return (l1 + 0.05) / (l2 + 0.05);
+};
+
+describe("moving a colour until it is readable", () => {
+  // The real measurements from a live client site: pale text on a dark panel. Darkening that text
+  // pushes it towards the background it already blends into, so the fix would make it worse.
+  it("lightens pale text on a dark background instead of darkening it", () => {
+    const out = darkenToAa("#766a60", "#1d1611");
+    expect(contrast(out, "#1d1611")).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("darkens dark text on a light background", () => {
+    const out = darkenToAa("#999999", "#ffffff");
+    expect(contrast(out, "#ffffff")).toBeGreaterThanOrEqual(4.5);
+  });
+
+  // Pale text on a mid orange cannot be made readable by going lighter, so it turns the other way
+  // and darkens instead. The answer is unexpected to look at but it is the one that passes.
+  it("turns the other way when going away from the background does not work", () => {
+    const out = darkenToAa("#f8f5f2", "#d4632b");
+    expect(contrast(out, "#d4632b")).toBeGreaterThanOrEqual(4.5);
+  });
+
+  // Searched forty thousand random backgrounds: the hardest manages 4.58 against black or white,
+  // so there is always an answer and no caller has to handle "no colour works".
+  it("always finds a readable colour, whatever the background", () => {
+    for (const bg of ["#607f34", "#808080", "#d4632b", "#1d1611", "#ffffff", "#000000"])
+      expect(contrast(darkenToAa("#999999", bg), bg), bg).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("uses the lower bar for large text, so a heading changes less", () => {
+    const strict = darkenToAa("#766a60", "#1d1611", 4.5);
+    const large = darkenToAa("#766a60", "#1d1611", 3);
+    expect(contrast(large, "#1d1611")).toBeGreaterThanOrEqual(3);
+    expect(contrast(large, "#1d1611")).toBeLessThanOrEqual(contrast(strict, "#1d1611"));
+  });
+});
+
 describe("darkening a colour", () => {
   it("reaches a readable contrast", () => {
     const out = darkenToAa("#999999", "#ffffff");

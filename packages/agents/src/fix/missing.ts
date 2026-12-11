@@ -477,25 +477,35 @@ export const lanternContrast: Fixer = async (i) => {
     throw new NeedsCodingAgentError("No stylesheet found to put the corrected colours in");
   const src = (await i.repo.read(css)) ?? "";
   if (src.includes("autopilot-contrast")) return null;
-  const rules = pairs
-    .map((p) => {
-      // Large text is readable at a lower bar, so darkening it to the body text bar would change
-      // the look more than the standard asks for.
-      const large = (p.fontSizePx ?? 0) >= 24 || ((p.fontSizePx ?? 0) >= 18.66 && p.bold === true);
-      return `  ${p.selector} { color: ${darkenToAa(p.foreground, p.background, large ? 3 : 4.5)}; }`;
-    })
-    .join("\n");
+  const fixable = pairs.map((p) => {
+    // Large text is readable at a lower bar, so changing it to the body text bar would alter the
+    // look more than the standard asks for.
+    const large = (p.fontSizePx ?? 0) >= 24 || ((p.fontSizePx ?? 0) >= 18.66 && p.bold === true);
+    return { selector: p.selector, colour: darkenToAa(p.foreground, p.background, large ? 3 : 4.5) };
+  });
+  const rules = fixable.map((p) => `  ${p.selector} { color: ${p.colour}; }`).join("\n");
   const content = `${src}\n\n/* autopilot-contrast: darkened only as far as it takes to be readable, so the brand colour stays recognisable. */\n@layer utilities {\n${rules}\n}\n`;
   return draft(
     i,
     "Lantern",
-    `Make ${pairs.length} piece${pairs.length === 1 ? "" : "s"} of text dark enough to read`,
-    "These were too faint against their background to meet the readable standard, which is hard work for anyone reading on a phone in daylight. Each colour is darkened only as far as it takes to pass, so the brand colour is still recognisable.",
+    `Make ${fixable.length} piece${fixable.length === 1 ? "" : "s"} of text readable`,
+    "These were too faint against their background to meet the readable standard, which is hard work for anyone reading on a phone in daylight. Each colour is moved only as far as it takes to pass, so the brand is still recognisable.",
     [{ path: css, content }],
   );
 };
 
-/** Steps a colour towards black until it is readable on its background, and no further. */
+/**
+ * Moves a colour away from its background until it is readable, and no further.
+ *
+ * Away, not darker. Most sites that fail this check fail on pale text over a dark panel, and
+ * darkening that text pushes it towards the background it already blends into: the fix would make
+ * the thing it was meant to repair worse. Which way to go is decided by the background.
+ *
+ * There is always an answer: every colour can carry either black or white at the readable bar, the
+ * hardest background found by search managing 4.58 against one of them. So this moves away from the
+ * background first, because that changes the look least, and turns the other way when that does not
+ * reach the bar.
+ */
 export function darkenToAa(foreground: string, background: string, target = 4.5): string {
   const rgb = (hex: string): [number, number, number] => {
     const h = hex.replace("#", "");
@@ -514,11 +524,17 @@ export function darkenToAa(foreground: string, background: string, target = 4.5)
     return (l1 + 0.05) / (l2 + 0.05);
   };
   const bg = rgb(background);
-  let fg = rgb(foreground);
-  // Twenty steps is enough to reach black from any colour, and stopping at the first readable step
-  // keeps the change as small as it can be.
-  for (let step = 0; step < 20 && ratio(fg, bg) < target; step += 1) {
-    fg = fg.map((v) => Math.max(0, Math.round(v * 0.85))) as [number, number, number];
-  }
-  return `#${fg.map((v) => v.toString(16).padStart(2, "0")).join("")}`;
+  const hex = (c: [number, number, number]) => `#${c.map((v) => v.toString(16).padStart(2, "0")).join("")}`;
+  // Away from the background first, since that changes the look least, then the other way.
+  const walk = (lighten: boolean): [number, number, number] => {
+    let fg = rgb(foreground);
+    for (let step = 0; step < 30 && ratio(fg, bg) < target; step += 1) {
+      fg = fg.map((v) =>
+        lighten ? Math.min(255, Math.round(v + (255 - v) * 0.15) + 1) : Math.max(0, Math.round(v * 0.85)),
+      ) as [number, number, number];
+    }
+    return fg;
+  };
+  const away = walk(lum(bg) < 0.5);
+  return hex(ratio(away, bg) >= target ? away : walk(lum(bg) >= 0.5));
 }
