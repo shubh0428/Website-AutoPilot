@@ -193,6 +193,19 @@ export async function componentsForPage(
     }
   }
   for (const c of extra) add(c.path, c.reason);
+
+  // The shell every page is drawn inside, last.
+  //
+  // A navigation bar and a footer appear on every page but belong to none of them, so a fault in
+  // one is reported against whichever page it was seen on. Without these, a complaint about the
+  // logo on a blog page offered only the blog files, and the one thing that could be changed was
+  // never in the list.
+  for (const path of files) {
+    if (!/(^|\/)(App|Layout|Navigation|Nav|Header|Footer|Shell)\.(tsx|jsx|vue|svelte)$/i.test(path)) continue;
+    if (out.some((c) => c.path === path)) continue;
+    const source = (await read(path)) ?? "";
+    if (rendersMarkup(source)) add(path, "every page is drawn inside this");
+  }
   return out;
 }
 

@@ -164,6 +164,28 @@ describe("only offering files that draw something", () => {
   });
 });
 
+describe("the shell every page is drawn inside", () => {
+  // A logo in the navigation bar appears on every page and belongs to none of them, so the fault is
+  // reported against whichever page it was seen on. Offering only that page's files meant the one
+  // file that could be changed was never in the list.
+  it("offers the navigation and footer as well as the page", async () => {
+    const found = await componentsForPage(
+      "/contact",
+      [...files, "src/App.tsx", "src/components/Navigation.tsx", "src/components/Footer.tsx"],
+      reader({
+        "src/routes.tsx": ROUTES,
+        "src/pages/Contact.tsx": `export default function Contact() { return <main>hi</main>; }`,
+        "src/App.tsx": `export const Layout = () => <div><Outlet /></div>;`,
+        "src/components/Navigation.tsx": `export const Navigation = () => <nav><img src="/logo.png" /></nav>;`,
+        "src/components/Footer.tsx": `export const Footer = () => <footer>x</footer>;`,
+      }),
+    );
+    const paths = found.map((f) => f.path);
+    expect(paths[0], "the page itself still comes first").toBe("src/pages/Contact.tsx");
+    expect(paths).toContain("src/components/Navigation.tsx");
+  });
+});
+
 describe("what a file pulls in", () => {
   it("lists only the project's own files", () => {
     const source = `import React from "react";\nimport { Hero } from "@/components/Hero";\nimport { Footer } from "./Footer";`;

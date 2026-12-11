@@ -47,8 +47,14 @@ export class CodingRefusedError extends Error {
  * cheaper than approving it and finding out later.
  */
 export const MAX_CHANGED_LINES = 40;
-/** Files offered per task. Enough for a component and what it imports, few enough to stay focused. */
-export const MAX_FILES = 4;
+/**
+ * Files offered per task.
+ *
+ * Enough for the page, the components it draws with, and the shell every page sits inside, since a
+ * fault in a navigation bar or a footer is reported against whichever page it was seen on. Still
+ * few enough that the model is choosing between candidates rather than reading a codebase.
+ */
+export const MAX_FILES = 7;
 /** Lines of a single file offered. Past this the file is the problem, not the fix. */
 export const MAX_FILE_LINES = 600;
 
