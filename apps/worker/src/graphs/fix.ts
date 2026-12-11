@@ -556,8 +556,12 @@ export async function fixGraph(ctx: JobContext): Promise<Record<string, unknown>
       });
       if (!report.passed) {
         await platform!.github.commentOnPullRequest(platform!.repo, Number(s.draftRef), report.summaryPlain);
+        // Close it too. A rejected change left open sits in the owner's list looking exactly like
+        // one that passed, and the whole point of judging it was to keep it away from their site.
+        // The reason stays on the pull request, so nothing is hidden by closing it.
+        await platform!.github.closePullRequest(platform!.repo, Number(s.draftRef));
         await db.from("issues").update({ status: "open" }).eq("id", s.issue!.id);
-        await e.emit("Judge", "error", report.summaryPlain, {
+        await e.emit("Judge", "error", `${report.summaryPlain} The change has been withdrawn.`, {
           state: "idle",
           payload: { fix_id: s.fixId, checks: report.checks.filter((c) => !c.passed) },
         });
