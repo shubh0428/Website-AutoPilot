@@ -175,10 +175,35 @@ export async function componentsForPage(
   }
 
   // Whatever the page itself pulls in, because the fault is often one level down.
-  for (const candidate of [...out]) {
+  //
+  // Only the files that draw something. A page imports its data and its schema helpers as well as
+  // its components, and those were filling the few slots a fix gets: on a blog post the list came
+  // back as the page, then its posts, then its schema, leaving one slot for the component that
+  // actually renders the images being complained about. Nothing that renders can be fixed by
+  // editing a list of data, so files with no markup in them are left out.
+  const pages = [...out];
+  const extra: Candidate[] = [];
+  for (const candidate of pages) {
     const source = (await read(candidate.path)) ?? "";
-    for (const imported of localImports(source, files, candidate.path))
-      add(imported, `${candidate.path.split("/").pop()} uses this`);
+    for (const imported of localImports(source, files, candidate.path)) {
+      if (out.some((c) => c.path === imported) || extra.some((c) => c.path === imported)) continue;
+      const importedSource = (await read(imported)) ?? "";
+      if (!rendersMarkup(importedSource)) continue;
+      extra.push({ path: imported, reason: `${candidate.path.split("/").pop()} uses this` });
+    }
   }
+  for (const c of extra) add(c.path, c.reason);
   return out;
+}
+
+/**
+ * Whether a file draws anything, as opposed to holding data or helpers.
+ *
+ * A fix changes what a visitor or a crawler sees, so a file with no markup in it cannot be the
+ * answer however closely it is related to the page.
+ */
+export function rendersMarkup(source: string): boolean {
+  // A returned or nested tag, which is what drawing looks like. A bare `<T>` is a type parameter,
+  // not markup, and matching it let data files back into a list meant for files that render.
+  return /(?:return\s*\(?\s*<[A-Za-z]|=>\s*\(?\s*<[A-Za-z]|>\s*\n?\s*<[A-Za-z]|<\/[A-Za-z][\w.-]*>)/.test(source);
 }

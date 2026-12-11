@@ -257,6 +257,57 @@ describe("things that must be seen to be fixed", () => {
     ).rejects.toThrow(/did not record which colours/);
   });
 
+  // On a site built from utility classes, the check reports selectors like .max-w-xs. Writing a
+  // colour against one means "everything this wide is now this colour", which changes elements
+  // nobody was looking at the next time that class is used.
+  it("will not colour a selector that names only layout", async () => {
+    await expect(
+      lanternContrast(
+        input({
+          files: { "src/index.css": "body{}" },
+          issue: {
+            id: "i",
+            ruleId: "R027",
+            titlePlain: "x",
+            pageUrl: null,
+            evidence: {
+              urls: [],
+              snippets: [],
+              contrast: [
+                { selector: ".max-w-xs", foreground: "#766a60", background: "#1d1611", ratio: 3.4 },
+                { selector: ".px-5", foreground: "#766a60", background: "#1d1611", ratio: 3.4 },
+              ],
+            },
+          },
+        } as never),
+      ),
+    ).rejects.toThrow(/did not record which colours/);
+  });
+
+  it("still colours a selector that names a real thing on the page", async () => {
+    const d = await lanternContrast(
+      input({
+        files: { "src/index.css": "body{}" },
+        issue: {
+          id: "i",
+          ruleId: "R027",
+          titlePlain: "x",
+          pageUrl: null,
+          evidence: {
+            urls: [],
+            snippets: [],
+            contrast: [
+              { selector: ".max-w-xs", foreground: "#766a60", background: "#1d1611", ratio: 3.4 },
+              { selector: "nav > a.text-light-grey", foreground: "#766a60", background: "#1d1611", ratio: 3.4 },
+            ],
+          },
+        },
+      } as never),
+    );
+    expect(d!.files[0]!.content).toContain("nav > a.text-light-grey");
+    expect(d!.files[0]!.content).not.toContain(".max-w-xs");
+  });
+
   it("darkens a recorded colour only as far as it takes to be readable", async () => {
     const d = await lanternContrast(
       input({

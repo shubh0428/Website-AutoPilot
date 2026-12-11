@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { componentsForPage, localImports, resolveModule, routesFrom } from "./component-for-page";
+import { componentsForPage, localImports, rendersMarkup, resolveModule, routesFrom } from "./component-for-page";
 
 // The shape a real client repo uses: a lazy route table, which is the common React router form.
 const ROUTES = `
@@ -117,12 +117,50 @@ describe("finding the component that draws a page", () => {
 
   it("also offers what the page itself uses, because the fault is often one level down", async () => {
     const home = `import { Hero } from "@/components/Hero";\nexport default function Home() { return <Hero />; }`;
-    const found = await componentsForPage("/", files, reader({ "src/routes.tsx": ROUTES, "src/pages/Home.tsx": home }));
+    const hero = `export const Hero = () => <section><h1>Hi</h1></section>;`;
+    const found = await componentsForPage(
+      "/",
+      files,
+      reader({ "src/routes.tsx": ROUTES, "src/pages/Home.tsx": home, "src/components/Hero.tsx": hero }),
+    );
     expect(found.map((f) => f.path)).toContain("src/components/Hero.tsx");
   });
 
   it("gives nothing rather than a wrong answer for a page it cannot place", async () => {
     expect(await componentsForPage("/nothing-like-this", files, reader({}))).toEqual([]);
+  });
+});
+
+describe("only offering files that draw something", () => {
+  it("knows a component renders and a data module does not", () => {
+    expect(rendersMarkup(`export default function Hero() { return <section>hi</section>; }`)).toBe(true);
+    expect(rendersMarkup(`const Row = () => <li>x</li>;`)).toBe(true);
+    expect(rendersMarkup(`export const posts = [{ title: "x" }];`)).toBe(false);
+  });
+
+  // A generic is not markup. Reading it as markup let data modules into the few slots a fix gets,
+  // which on a blog post pushed out the component that renders the images being complained about.
+  it("does not mistake a type parameter for a tag", () => {
+    expect(rendersMarkup(`export function first<T>(xs: T[]): T { return xs[0]!; }`)).toBe(false);
+  });
+
+  it("leaves the data module out and keeps the component that renders", async () => {
+    const detail = `import { posts } from "@/data/blog/index";\nimport { Body } from "@/components/Body";\nexport default function BlogDetail() { return <article><Body /></article>; }`;
+    const data = `export const posts = [];\nexport function bySlug<T>(xs: T[]): T { return xs[0]!; }`;
+    const body = `export const Body = () => <div><img src="x" /></div>;`;
+    const found = await componentsForPage(
+      "/blog/anything",
+      ["src/routes.tsx", "src/pages/BlogDetail.tsx", "src/data/blog/index.ts", "src/components/Body.tsx"],
+      reader({
+        "src/routes.tsx": `{ path: "blog/:slug", lazy: page(() => import("./pages/BlogDetail")) }`,
+        "src/pages/BlogDetail.tsx": detail,
+        "src/data/blog/index.ts": data,
+        "src/components/Body.tsx": body,
+      }),
+    );
+    const paths = found.map((f) => f.path);
+    expect(paths).toContain("src/components/Body.tsx");
+    expect(paths, "a list of data cannot fix something that is drawn").not.toContain("src/data/blog/index.ts");
   });
 });
 

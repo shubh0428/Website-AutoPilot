@@ -439,20 +439,34 @@ interface ContrastPair {
 }
 
 /**
+ * A selector that names only how an element is laid out, not what it is.
+ *
+ * On a site built with utility classes the accessibility check reports things like `.max-w-xs` or
+ * `.px-5`. Writing a colour against one of those says "everything this wide is this colour", so the
+ * next element given that width silently changes colour too, somewhere nobody was looking. The text
+ * still needs fixing, but by someone who can see which element is meant, so these go to the coding
+ * agent rather than being guessed at here.
+ */
+const LAYOUT_ONLY =
+  /^\.(max-w|min-w|w|h|p|px|py|pt|pb|pl|pr|m|mx|my|mt|mb|ml|mr|gap|flex|grid|block|inline|space|size|leading|tracking|rounded|border|hover\\?:bg)[-\\]/i;
+
+/**
  * The pairs worth acting on.
  *
- * A selector that matches half the page would recolour far more than the text that failed, so only
- * ones naming a class or an element are kept, and each selector appears once however many elements
- * share it.
+ * Each selector appears once however many elements share it, and anything too broad or too vague to
+ * aim at is left out rather than applied hopefully.
  */
 export const contrastPairs = (i: FixInput): ContrastPair[] => {
   const seen = new Set<string>();
   const out: ContrastPair[] = [];
   for (const p of i.issue.evidence?.contrast ?? []) {
     if (!p?.selector || !p.foreground || !p.background) continue;
-    if (/^(html|body|\*)$/i.test(p.selector.trim())) continue;
-    if (seen.has(p.selector)) continue;
-    seen.add(p.selector);
+    const selector = p.selector.trim();
+    if (/^(html|body|\*)$/i.test(selector)) continue;
+    // One class on its own, naming only layout, is too wide to colour safely.
+    if (!selector.includes(" ") && !selector.includes(">") && LAYOUT_ONLY.test(selector)) continue;
+    if (seen.has(selector)) continue;
+    seen.add(selector);
     out.push(p as ContrastPair);
   }
   return out;

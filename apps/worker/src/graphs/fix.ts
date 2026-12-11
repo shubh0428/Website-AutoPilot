@@ -22,6 +22,7 @@ import { NotConnectedError, platformFor, type SitePlatform } from "../ship/platf
 import { notifyApprovers } from "../ship/notify";
 import { MAX_FILES, proposeChange } from "../ship/coding-agent";
 import { componentsForPage } from "../ship/component-for-page";
+import { withdrawRejectedChange } from "../ship/withdraw";
 import { changeCode, ToolLog, withToolLog } from "../runtime/tool-log";
 
 interface IssueRow {
@@ -555,11 +556,15 @@ export async function fixGraph(ctx: JobContext): Promise<Record<string, unknown>
         visual_diff_link: ratio === null ? undefined : `${Math.round(ratio * 1000) / 10}% of pixels changed`,
       });
       if (!report.passed) {
-        await platform!.github.commentOnPullRequest(platform!.repo, Number(s.draftRef), report.summaryPlain);
-        // Close it too. A rejected change left open sits in the owner's list looking exactly like
-        // one that passed, and the whole point of judging it was to keep it away from their site.
-        // The reason stays on the pull request, so nothing is hidden by closing it.
-        await platform!.github.closePullRequest(platform!.repo, Number(s.draftRef));
+        // Explained and then closed. A rejected change left open sits in the owner's list looking
+        // exactly like one that passed, and the whole point of judging it was to keep it away from
+        // their site.
+        await withdrawRejectedChange(
+          platform!.github,
+          platform!.repo,
+          Number(s.draftRef),
+          report.summaryPlain,
+        );
         await db.from("issues").update({ status: "open" }).eq("id", s.issue!.id);
         await e.emit("Judge", "error", `${report.summaryPlain} The change has been withdrawn.`, {
           state: "idle",
