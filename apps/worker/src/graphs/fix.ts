@@ -340,16 +340,22 @@ export async function fixGraph(ctx: JobContext): Promise<Record<string, unknown>
           // The templates cannot do this one, so try the coding agent before giving up. It only ever
           // returns text: the pull request, Judge and the approval rules below are unchanged, so a
           // change it writes is held to exactly the same standard as one a template writes.
+          let why = "it could not see how to make this change in the files for this page";
           const written = await tryCodingAgent(ctx, issue, platform!, base, err.message, owner).catch(
-            async (codingErr: Error) => {
-              await e.status(owner, "blocked", `The coding agent could not do this one: ${codingErr.message}`, {
-                blockedBy: "coding_agent",
-                payload: { needs_coding_agent: true, rule_id: issue.rule_id, issue_id: issue.id },
-              });
+            (codingErr: Error) => {
+              why = codingErr.message;
               return null;
             },
           );
-          if (!written) return { outcome: "needs_coding_agent" };
+          if (!written) {
+            // Said out loud either way. A model that declined and a change that was refused look
+            // the same from outside, and only one of them means the problem needs a person.
+            await e.status(owner, "blocked", `The coding agent did not change anything: ${why}`, {
+              blockedBy: "coding_agent",
+              payload: { needs_coding_agent: true, rule_id: issue.rule_id, issue_id: issue.id },
+            });
+            return { outcome: "needs_coding_agent" };
+          }
           draft = written;
         } else throw err;
       }
