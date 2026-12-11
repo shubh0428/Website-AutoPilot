@@ -1,7 +1,8 @@
 // fix graph (spec section 22): Strategist picks an issue > owner Fix agent drafts the change >
 // connector.applyChange (branch, PR, preview) > Judge on the preview > approval gate or straight to publish.
 import { Annotation, END, START, StateGraph } from "@langchain/langgraph";
-import type { AgentName, Fact, Tier } from "@autopilot/core";
+import type { AgentName, Evidence, Fact, Tier } from "@autopilot/core";
+import { stripDashes } from "@autopilot/core";
 import { SEVERITY_IMPACT, TIER_LABEL, comparePriority, effectiveTier, needsApproval } from "@autopilot/core";
 import {
   FIXERS,
@@ -19,6 +20,8 @@ import { Renderer } from "../sense/lens";
 import { fetchText, measurePage, visualDiff } from "../ship/measure";
 import { NotConnectedError, platformFor, type SitePlatform } from "../ship/platform";
 import { notifyApprovers } from "../ship/notify";
+import { MAX_FILES, proposeChange } from "../ship/coding-agent";
+import { componentsForPage } from "../ship/component-for-page";
 import { changeCode, ToolLog, withToolLog } from "../runtime/tool-log";
 
 interface IssueRow {
@@ -51,6 +54,69 @@ const State = Annotation.Root({
   outcome: Annotation<string>(),
 });
 type S = typeof State.State;
+
+
+/**
+ * Hands a problem the templates cannot do to the coding agent, and turns what comes back into an
+ * ordinary draft.
+ *
+ * Returns null when the agent says it cannot be done in the files it was given, which is a real
+ * answer: it marks the problems that still need a person rather than hiding them.
+ */
+async function tryCodingAgent(
+  ctx: JobContext,
+  issue: { id: string; rule_id: string; title_plain: string; page_url: string | null; evidence: Evidence },
+  platform: SitePlatform,
+  base: string,
+  whyTemplateFailed: string,
+  agent: AgentName,
+): Promise<FixDraft | null> {
+  if (ctx.llm.mid.model.startsWith("mock:")) throw new Error("no model is configured");
+  const files = await platform.github.listFiles(platform.repo, base);
+  const path = (() => {
+    try {
+      return new URL(issue.page_url ?? "/", "https://placeholder.invalid").pathname;
+    } catch {
+      return "/";
+    }
+  })();
+  const read = (p: string) => platform.github.readFile(platform.repo, p, base);
+  const candidates = await componentsForPage(path, files, read);
+  if (!candidates.length) throw new Error(`no source file could be found for ${path}`);
+
+  const sources: { path: string; source: string }[] = [];
+  for (const c of candidates.slice(0, MAX_FILES)) {
+    const source = await read(c.path);
+    if (source) sources.push({ path: c.path, source });
+  }
+  const result = await proposeChange(
+    ctx.llm.mid,
+    {
+      ruleId: issue.rule_id,
+      problemPlain: issue.title_plain,
+      pagePath: path,
+      evidence: [
+        whyTemplateFailed,
+        ...(issue.evidence?.snippets ?? []).map((s) => `${s.label}: ${s.text}`),
+        ...(issue.evidence?.contrast ?? []).map(
+          (c) => `${c.selector} is ${c.foreground} on ${c.background}, contrast ${c.ratio ?? "unknown"}`,
+        ),
+      ],
+      files: sources,
+    },
+    ctx.signal,
+  );
+  if (!result) return null;
+  return {
+    agent,
+    ruleId: issue.rule_id,
+    ruleName: RULE_META_BY_ID[issue.rule_id]?.name ?? issue.rule_id,
+    tier: RULE_META_BY_ID[issue.rule_id]?.defaultTier ?? "amber",
+    titlePlain: stripDashes(issue.title_plain),
+    whyPlain: stripDashes(result.summaryPlain),
+    files: [{ path: result.path, content: result.content }],
+  };
+}
 
 export async function fixGraph(ctx: JobContext): Promise<Record<string, unknown>> {
   const { db, site, emitter: e, signal } = ctx;
@@ -257,15 +323,21 @@ export async function fixGraph(ctx: JobContext): Promise<Record<string, unknown>
         });
       } catch (err) {
         if (err instanceof NeedsCodingAgentError) {
-          await e.status(owner, "blocked", `This fix needs the coding agent: ${err.message}`, {
-            // The rule is recorded so the next run picks a different problem instead of this one again.
-            // Not a missing key: the template fixers cannot handle this case, so a developer is needed.
-            blockedBy: "coding_agent",
-            payload: { needs_coding_agent: true, rule_id: issue.rule_id, issue_id: issue.id },
-          });
-          return { outcome: "needs_coding_agent" };
-        }
-        throw err;
+          // The templates cannot do this one, so try the coding agent before giving up. It only ever
+          // returns text: the pull request, Judge and the approval rules below are unchanged, so a
+          // change it writes is held to exactly the same standard as one a template writes.
+          const written = await tryCodingAgent(ctx, issue, platform!, base, err.message, owner).catch(
+            async (codingErr: Error) => {
+              await e.status(owner, "blocked", `The coding agent could not do this one: ${codingErr.message}`, {
+                blockedBy: "coding_agent",
+                payload: { needs_coding_agent: true, rule_id: issue.rule_id, issue_id: issue.id },
+              });
+              return null;
+            },
+          );
+          if (!written) return { outcome: "needs_coding_agent" };
+          draft = written;
+        } else throw err;
       }
       if (!draft) {
         await e.status(owner, "idle", "Nothing to change: the problem is already handled in the code");
